@@ -1,0 +1,27 @@
+﻿# Slide Dictionary - single application + bundled offline translation engine
+PySide6>=6.6
+pypdf>=5.0
+pypdfium2>=4.30
+python-pptx>=1.0
+Pillow>=10.0
+gTTS>=2.5
+pygame>=2.5
+pywinauto>=0.6; platform_system=="Windows"
+fonttools>=4.40
+
+# Bundled PPTBuddy Offline Suite translation engine
+pymupdf>=1.24
+numpy
+opencv-python-headless
+ctranslate2
+transformers
+sentencepiece
+huggingface_hub
+pytesseract
+lxml
+
+# Notes:
+# - Translation uses the integrated PPTBuddy Offline Suite (pptbuddy_translate.py).
+# - NLLB model files are downloaded/cached by the engine when needed (per suite behavior).
+# - Hind Siliguri fonts (OFL, see translation_engine/fonts/OFL.txt) are bundled for PDF rendering.
+# - PPT/PPTX input can use LibreOffice (soffice) when available.

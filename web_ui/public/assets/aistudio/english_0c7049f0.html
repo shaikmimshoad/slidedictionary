@@ -1,0 +1,1485 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Slide Dictionary</title>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<link rel="icon" type="image/png" href="logo256.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ===== Slide Dictionary — Authentic Duolingo Theme (Zero Blue, Pure Feather Green + Owl Charcoal) ===== */
+:root {
+  --bg: #131f24;
+  --panel: #1b2b34;
+  --panel2: #22353f;
+  --line: #37464f;
+  --lip: #263842;
+  --text: #ffffff;
+  --muted: #afbec6;
+  --accent: #58cc02;
+  --accent-hover: #61e002;
+  --accent-lip: #46a302;
+  --accent2: #89e219;
+  --gold: #ffc800;
+  --gold-lip: #e5a400;
+  --orange: #ff9600;
+  --red: #ff4b4b;
+  --red-lip: #ea2b2b;
+  --ok: #58cc02;
+  --grad: linear-gradient(180deg, #61e002 0%, #58cc02 100%);
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #37464f #131f24;
+}
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: #131f24; border-radius: 10px; }
+*::-webkit-scrollbar-thumb { background: #37464f; border: 2px solid #131f24; border-radius: 10px; }
+*::-webkit-scrollbar-thumb:hover { background: #4a5e6a; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: 700 16px/1.5 "Nunito", "Varela Round", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  touch-action: pan-x pan-y;
+}
+
+button, input, select, textarea { font: inherit; }
+input[type="checkbox"], input[type="radio"] { accent-color: #58cc02; }
+button { cursor: pointer; border-radius: 16px; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .card:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Screens & Onboarding ---- */
+.screen { display: none; min-height: 100vh; }
+.screen.active { display: flex; }
+.page { display: none; }
+.page.active { display: block; }
+
+.intro {
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: radial-gradient(900px 420px at 50% 0%, rgba(88, 204, 2, 0.14), transparent 60%), var(--bg);
+}
+.intro-box {
+  width: min(520px, 100%);
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 0 6px 0 var(--lip), 0 24px 60px rgba(0, 0, 0, 0.45);
+  border-radius: 24px;
+  padding: 36px 32px;
+}
+.intro-box h1 {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.3px;
+  margin: 0 0 22px;
+  color: var(--text);
+}
+.intro-box input, .intro-box select {
+  width: 100%;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 700;
+  outline: none;
+  transition: border-color 140ms ease;
+}
+.intro-box input:focus, .intro-box select:focus { border-color: var(--accent); }
+
+.language-choice {
+  width: 100%;
+  text-align: left;
+  background: var(--panel2);
+  color: var(--text);
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--lip);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin: 8px 0;
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 140ms ease;
+}
+.language-choice:hover { border-color: var(--accent); background: #263c46; }
+.language-choice:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--lip); }
+.language-choice strong { display: block; font-size: 16px; font-weight: 800; }
+.language-choice small { display: block; margin-top: 4px; color: var(--muted); font-weight: 700; }
+
+.welcome-splash { align-items: center; justify-content: center; background: var(--bg); }
+.welcome-word {
+  font-size: clamp(48px, 8vw, 82px);
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: var(--accent);
+  text-shadow: 0 5px 0 var(--accent-lip);
+  opacity: 0;
+  animation: welcomeFade 3.4s ease-in-out forwards;
+}
+@keyframes welcomeFade { 0% { opacity: 0; transform: scale(0.95); } 25%, 65% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.02); } }
+
+/* ---- Primary & Secondary Duolingo 3D Tactile Buttons ---- */
+.primary, .add, .lesson-add:not(.alt), .create,
+.lesson-actions .primary-act, .lesson-actions button.read-btn,
+.step-action button:not(.attention):not(#voiceBtn), .open-file-btn {
+  background: var(--accent);
+  color: #ffffff;
+  border: 0;
+  border-radius: 16px;
+  padding: 13px 20px;
+  font-weight: 800;
+  letter-spacing: 0.35px;
+  box-shadow: 0 4px 0 var(--accent-lip), inset 0 2px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 110ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 110ms ease, background-color 110ms ease;
+}
+.primary { width: 100%; margin-top: 16px; }
+.primary:hover, .add:hover, .lesson-add:not(.alt):hover, .create:hover,
+.lesson-actions .primary-act:hover, .lesson-actions button.read-btn:hover:not(:disabled),
+.open-file-btn:hover {
+  background: var(--accent-hover);
+}
+.primary:active, .add:active, .lesson-add:not(.alt):active, .create:active,
+.lesson-actions .primary-act:active, .lesson-actions button.read-btn:active:not(:disabled),
+.open-file-btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--accent-lip);
+}
+
+.lesson-add.alt, .back {
+  background: var(--panel);
+  color: #ffffff;
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--lip);
+  border-radius: 16px;
+  padding: 11px 18px;
+  font-weight: 800;
+  transition: transform 110ms ease, box-shadow 110ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.lesson-add.alt:hover, .back:hover {
+  border-color: var(--accent);
+  color: var(--accent2);
+  background: var(--panel2);
+}
+.lesson-add.alt:active, .back:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--lip);
+}
+
+/* ---- Main App Shell ---- */
+#app {
+  display: none;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 28px 32px 52px;
+  min-height: 100vh;
+}
+#app.visible { display: block; }
+
+.top, .heading, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.top {
+  padding-bottom: 18px;
+  border-bottom: 2px solid var(--line);
+}
+.top h1, .workspace-title {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.4px;
+  color: #ffffff;
+}
+.section { margin-top: 34px; }
+.section h2, .heading h2 {
+  margin: 0;
+  font-weight: 900;
+  font-size: 21px;
+  color: #ffffff;
+}
+
+/* ---- Stats Row (Duolingo Streak / XP Cards — Zero Blue) ---- */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 14px;
+  margin-top: 24px;
+}
+.stat {
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--lip);
+  border-radius: 18px;
+  padding: 16px 20px;
+}
+.stat b {
+  display: block;
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.stat:nth-child(2) b { color: var(--accent2); }
+.stat:nth-child(3) b { color: var(--gold); }
+.stat:nth-child(4) b { color: var(--orange); }
+.stat span {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+/* ---- Course Cards ---- */
+.cards, .lessons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 22px;
+}
+.empty {
+  border: 2px dashed var(--line);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 20px;
+  min-height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-weight: 700;
+  margin-top: 22px;
+  padding: 20px;
+  text-align: center;
+}
+
+.card {
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--line);
+  box-shadow: 0 5px 0 var(--lip);
+  border-radius: 22px;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  transition: transform 130ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms ease, box-shadow 130ms ease;
+}
+.card:hover {
+  transform: translateY(-3px);
+  border-color: var(--accent);
+  box-shadow: 0 8px 0 var(--accent-lip);
+}
+.card:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--lip);
+}
+.card .coverhead {
+  position: relative;
+  padding: 18px 80px 18px 18px;
+  min-height: 106px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  color: #ffffff;
+  border-bottom: 2px solid rgba(0, 0, 0, 0.16);
+}
+.card .coverhead h3 {
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1.25;
+  margin: 0;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.card .coverhead .faculty {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.95;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.card .avatar {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 58px;
+  height: 58px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--accent);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+  z-index: 3;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  touch-action: none;
+  cursor: grab;
+}
+.card .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.card .coverbody {
+  height: 144px;
+  background: var(--bg);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.card .coverbody img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .coverbody strong {
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 800;
+  text-align: center;
+  padding: 0 18px;
+  line-height: 1.35;
+}
+.card .cardfoot {
+  height: 52px;
+  border-top: 2px solid var(--line);
+  background: var(--panel2);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 12px;
+  position: relative;
+  z-index: 20;
+}
+
+/* ---- Dropdowns & 3-dot Menu ---- */
+.menu { position: relative; display: flex; align-items: center; justify-content: center; z-index: 21; }
+.card .dots, .lesson .dots, .cardfoot .dots, .lesson-menu .dots {
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.card .dots:hover, .lesson .dots:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+.dot-stack { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.dot-stack i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.drop {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 42px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 0 6px 0 var(--lip), 0 16px 36px rgba(0, 0, 0, 0.5);
+  width: 196px;
+  padding: 6px;
+  border-radius: 16px;
+  z-index: 24;
+}
+.drop.show { display: block; }
+.drop button {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13.5px;
+}
+.drop button:hover { background: var(--panel2); color: var(--accent2); }
+.lesson-menu { flex: 0 0 auto; margin: -4px -4px 0 0; }
+.lesson-menu .drop { top: 36px; bottom: auto; }
+
+/* ---- Course Workspace Header & Tabs ---- */
+#coursePage .course-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 4px 0 24px;
+  padding: 6px 0 18px;
+  border-bottom: 2px solid var(--line);
+}
+#coursePage .course-title-block { min-width: 0; flex: 1; order: 2; }
+#coursePage .course-title-block h1 { margin: 0; line-height: 1.2; }
+#coursePage .course-title-block p.sub { margin: 4px 0 0; color: var(--muted); font-weight: 700; font-size: 14px; }
+#coursePage .course-header .back-pill { flex: none; order: 1; }
+
+.back.back-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px 8px 10px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--lip);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 14px;
+}
+.back-pill .arr {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 10px;
+  background: rgba(88, 204, 2, 0.16);
+  color: var(--accent2);
+}
+.back-pill:hover { border-color: var(--accent); }
+.back-pill:hover .arr { background: var(--accent); color: #ffffff; }
+
+.sec-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 16px 0 6px;
+  border-bottom: 2px solid var(--line);
+  padding-bottom: 2px;
+}
+.sec-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  color: var(--muted);
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 800;
+  border-radius: 12px 12px 0 0;
+  margin-bottom: -4px;
+}
+.sec-tabs button span { opacity: 0.8; margin-left: 4px; }
+.sec-tabs button.on { color: var(--accent2); border-bottom-color: var(--accent); background: rgba(88, 204, 2, 0.10); }
+.sec-tabs button:hover:not(.on) { color: #ffffff; }
+
+/* ---- Lesson Cards ---- */
+.lesson-wrap {
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--line);
+  box-shadow: 0 5px 0 var(--lip);
+  border-radius: 22px;
+  background: var(--panel);
+  overflow: visible;
+  transition: transform 130ms ease, border-color 140ms ease;
+}
+.lesson-wrap:hover { border-color: #4f6470; }
+.lesson {
+  background: transparent;
+  color: var(--text);
+  padding: 18px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 118px;
+}
+.lesson-toprow { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lesson-toprow > div:first-child { min-width: 0; flex: 1; }
+.lesson h3 { margin: 0; font-size: 17.5px; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.lesson p { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+
+.lesson-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+.lesson .lesson-actions button:not(.read-btn):not(.primary-act):not(.dots) {
+  background: var(--panel2);
+  color: var(--accent2);
+  border: 2px solid var(--line);
+  box-shadow: 0 3px 0 var(--lip);
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 800;
+}
+.lesson .lesson-actions button:not(.read-btn):not(.primary-act):not(.dots):hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.lesson .lesson-actions button:not(.read-btn):not(.primary-act):not(.dots):active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--lip);
+}
+.lesson .lesson-actions button.read-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  padding: 9px 18px;
+  border-radius: 14px;
+}
+.lesson .lesson-actions button:disabled,
+.lesson .lesson-actions button.read-btn:disabled {
+  background: #24353f;
+  color: #6b818e;
+  border-color: transparent;
+  box-shadow: 0 3px 0 #1b2830;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.lesson-progress {
+  background: var(--panel2);
+  border-top: 2px solid var(--line);
+  border-radius: 0 0 20px 20px;
+  padding: 12px 18px 14px;
+}
+.bar {
+  height: 12px;
+  background: #2b3e48;
+  border-radius: 999px;
+  margin: 0 0 7px;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.28);
+  transition: width 0.3s ease;
+}
+.lesson-progress small { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+/* ---- Files & Documents Folder ---- */
+.files-folder {
+  grid-column: 1 / -1;
+  margin-top: 10px;
+  background: var(--panel);
+  border: 2px solid var(--line);
+  box-shadow: 0 5px 0 var(--lip);
+  border-radius: 22px;
+  padding: 18px 20px 12px;
+}
+.files-folder-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.files-folder-title { font-size: 17px; font-weight: 900; color: #ffffff; }
+.files-folder-count {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 12px;
+  border-radius: 999px;
+  padding: 2px 10px;
+  box-shadow: 0 2px 0 var(--accent-lip);
+}
+.files-group { margin-top: 14px; }
+.files-group-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+.files-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel2);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
+}
+.files-meta { flex: 1 1 auto; min-width: 0; }
+.files-name { font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.files-sub { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.files-badge {
+  flex: 0 0 auto;
+  background: rgba(88, 204, 2, 0.16);
+  color: var(--accent2);
+  border: 1px solid rgba(88, 204, 2, 0.38);
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 9px;
+  padding: 4px 9px;
+}
+.open-file-btn { padding: 8px 18px; border-radius: 13px; font-size: 13px; }
+.files-folder.is-stream .files-folder-count {
+  background: var(--gold);
+  color: #131f24;
+  box-shadow: 0 2px 0 var(--gold-lip);
+}
+.files-src-pill {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 900;
+  border-radius: 999px;
+  padding: 4px 10px;
+  letter-spacing: 0.2px;
+}
+.files-src-pill.is-work {
+  background: rgba(88, 204, 2, 0.16);
+  color: var(--accent2);
+  border: 1px solid rgba(88, 204, 2, 0.45);
+}
+.files-src-pill.is-stream {
+  background: rgba(255, 200, 0, 0.16);
+  color: var(--gold);
+  border: 1px solid rgba(255, 200, 0, 0.45);
+}
+
+/* ---- Modals & Workflow ---- */
+.modalbg {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 15, 19, 0.78);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 40;
+}
+.modalbg.show { display: flex; }
+.modal, .window {
+  background: var(--panel);
+  color: var(--text);
+  width: 100%;
+  max-width: 490px;
+  max-height: 90vh;
+  overflow: auto;
+  padding: 26px;
+  border: 2px solid var(--line);
+  box-shadow: 0 8px 0 var(--lip), 0 28px 80px rgba(0, 0, 0, 0.65);
+  border-radius: 24px;
+}
+.mhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.mhead h2 { margin: 0; font-size: 22px; font-weight: 900; }
+.close, .wclose {
+  background: var(--panel2);
+  color: var(--muted);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  font-size: 22px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.close:hover, .wclose:hover { color: #ffffff; border-color: var(--accent); }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 13.5px; font-weight: 800; color: #e2eff5; margin-bottom: 8px; }
+.field input[type=text], .modal textarea, .modal select {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--bg);
+  color: var(--text);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  outline: none;
+}
+.field input[type=text]:focus, .modal textarea:focus, .modal select:focus { border-color: var(--accent); }
+.field select option, .modal select option { background: #132128; color: #f4f7f6; }
+.field select { color: var(--text); background: var(--bg); }
+.file { display: none; }
+.upload {
+  display: block;
+  text-align: center;
+  padding: 14px;
+  border-radius: 16px;
+  border: 2px dashed var(--accent);
+  color: var(--accent2);
+  background: rgba(88, 204, 2, 0.08);
+  font-weight: 800;
+  cursor: pointer;
+}
+.upload:hover { background: rgba(88, 204, 2, 0.14); }
+.required-star { color: var(--red); font-weight: 900; }
+.optional-tag {
+  display: inline-block;
+  margin-left: 7px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+.filename { font-size: 12px; color: var(--muted); margin-top: 6px; overflow-wrap: anywhere; }
+.selected-image-preview {
+  display: block;
+  cursor: zoom-in;
+  max-width: 100%;
+  width: 100%;
+  height: 124px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin-top: 10px;
+  border: 2px solid var(--line);
+}
+.selected-image-preview.faculty-preview { width: 104px; height: 104px; border-radius: 50%; margin-left: auto; margin-right: auto; }
+.privnote { font-size: 12px; font-weight: 700; color: var(--muted); line-height: 1.55; }
+
+/* Add New Course Modal layout */
+#courseModal .modal.course-modal { max-width: 540px; padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.cm-head { margin: 0 !important; padding: 22px 26px 16px; border-bottom: 2px solid var(--line); }
+.cm-title { display: flex; align-items: center; gap: 14px; }
+.cm-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(88, 204, 2, 0.16);
+  border: 2px solid var(--accent);
+  color: var(--accent2);
+}
+.cm-sub { margin: 3px 0 0; font-size: 13px; color: var(--muted); font-weight: 700; }
+.cm-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.cm-body { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 26px 8px; }
+.cm-group { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cm-foot { padding: 16px 26px 22px; border-top: 2px solid var(--line); background: var(--panel2); }
+.cm-foot .create { width: 100%; min-height: 48px; font-size: 15px; }
+
+/* Import Steps & Green Tick Badges */
+.imp-steps { display: flex; flex-direction: column; gap: 18px; margin-bottom: 20px; }
+.imp-step { position: relative; display: flex; gap: 14px; align-items: flex-start; transition: opacity 0.3s; }
+.imp-step:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 40px; bottom: -16px; width: 3px; border-radius: 2px; background: var(--line); }
+.imp-badge {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 900;
+  z-index: 1;
+}
+.imp-badge .tick { position: absolute; inset: 7px; width: 20px; height: 20px; opacity: 0; }
+.imp-badge .tick path { stroke: #ffffff !important; }
+.imp-step.active .imp-badge { border-color: var(--accent); color: #ffffff; box-shadow: 0 0 0 4px rgba(88, 204, 2, 0.22); }
+.imp-step.done .imp-badge { background: var(--accent); border-color: var(--accent-lip); color: #ffffff; }
+.imp-step.done .imp-badge .n { opacity: 0; }
+.imp-step.done .imp-badge .tick { opacity: 1; }
+.imp-body { flex: 1; min-width: 0; }
+.imp-label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; margin-bottom: 8px; }
+.imp-wait { margin-left: auto; font-size: 11px; color: var(--muted); background: var(--panel2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+.imp-step.locked { opacity: 0.55; }
+.imp-step:not(.locked) .imp-wait { display: none; }
+.imp-pick { display: flex !important; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 50px; }
+.imp-pick:disabled { opacity: 0.45; cursor: not-allowed; }
+.imp-pick.chosen { justify-content: space-between; border-style: solid; background: rgba(88, 204, 2, 0.14); color: #ffffff; }
+.imp-change { font-size: 12px; color: var(--accent2); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 10px; }
+#impGo:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Classroom Modal overrides — Zero Blue */
+.cls-sec { font-weight: 900; margin: 16px 0 8px; color: #ffffff; }
+.cls-step { display: flex; gap: 12px; margin: 10px 0; line-height: 1.5; }
+.cls-step .n { flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--panel2); border: 2px solid var(--line); color: var(--accent2); font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.cls-step small { color: var(--muted); display: block; }
+.cls-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.cls-row button { flex: 1; min-width: 110px; }
+.cls-ext { padding: 11px 14px; border-radius: 14px; font-weight: 800; background: rgba(255, 75, 75, 0.14); border: 2px solid var(--red); color: #ffb4b4; }
+.cls-ext.ok { background: rgba(88, 204, 2, 0.18); border-color: var(--accent); color: #d7ffb8; }
+.cls-ui { display: inline-block; padding: 2px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: 12.5px; font-weight: 800; }
+.cls-sw { display: inline-block; width: 32px; height: 16px; border-radius: 9px; background: var(--accent); position: relative; vertical-align: middle; }
+.cls-sw:after { content: ""; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #ffffff; }
+#clsPath { display: block; margin-top: 6px; padding: 8px 10px; background: var(--bg); border: 2px solid var(--line); border-radius: 10px; font-size: 12px; word-break: break-all; }
+#clsProg {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 2px solid var(--line) !important;
+  box-shadow: 0 6px 0 var(--lip), 0 18px 44px rgba(0, 0, 0, 0.55) !important;
+  border-radius: 18px !important;
+}
+
+/* Delete & Inline Modal Action Overrides */
+#deleteModal .actions button:first-child {
+  background: var(--panel2);
+  color: #ffffff;
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 0 var(--lip);
+  border-radius: 14px;
+  font-weight: 800;
+}
+#deleteModal .actions button:last-child {
+  background: var(--red) !important;
+  color: #ffffff !important;
+  border: 0 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 4px 0 var(--red-lip) !important;
+  font-weight: 900;
+}
+#voiceBtn {
+  background: var(--panel2) !important;
+  color: var(--accent2) !important;
+  border: 2px solid var(--line) !important;
+  box-shadow: 0 3px 0 var(--lip) !important;
+  border-radius: 14px !important;
+  padding: 9px 14px;
+  font-weight: 800;
+}
+#voiceBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.imgbox { position: relative; display: block; width: max-content; max-width: 100%; align-self: center; margin-left: auto; margin-right: auto; }
+.imgx {
+  position: absolute; top: -7px; right: -7px; width: 26px; height: 26px;
+  border-radius: 10px; border: 2px solid var(--line); background: var(--panel2);
+  color: #ffffff; font-size: 15px; font-weight: 800; line-height: 1; padding: 0;
+  box-shadow: 0 3px 0 var(--lip);
+}
+.imgx:hover { border-color: var(--red); background: var(--red); }
+
+/* Cooldown & Toast */
+.cooldown-clock { display: none; align-items: center; gap: 9px; padding: 9px 14px; border: 2px solid var(--gold-lip); border-radius: 14px; background: rgba(255, 200, 0, 0.12); color: var(--gold); font-weight: 800; white-space: nowrap; }
+.cooldown-clock.active { display: flex; }
+.cooldown-clock .clock-value { font-variant-numeric: tabular-nums; font-size: 18px; }
+.cooldown-notice { display: none; position: fixed; right: 28px; bottom: 28px; z-index: 1200; width: min(600px, calc(100vw - 56px)); padding: 28px 64px 26px 28px; border: 2px solid var(--accent); border-radius: 24px; background: var(--panel); color: #ffffff; box-shadow: 0 6px 0 var(--accent-lip), 0 20px 60px rgba(0, 0, 0, 0.6); }
+.cooldown-notice.show { display: block; }
+.cooldown-notice strong { display: block; margin: 4px 0 8px; font-size: 24px; font-weight: 900; color: var(--accent2); }
+.cooldown-notice .notice-time { display: block; margin-top: 14px; font-size: 36px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent); }
+.cooldown-notice .notice-close { position: absolute; right: 16px; top: 14px; width: 40px; height: 40px; border: 0; background: transparent; color: var(--muted); font-size: 28px; }
+
+.toast {
+  display: none;
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #d7ffb8;
+  color: #46a302;
+  border: 2px solid #58cc02;
+  box-shadow: 0 4px 0 #58cc02, 0 12px 32px rgba(0, 0, 0, 0.35);
+  padding: 12px 20px;
+  border-radius: 16px;
+  font-weight: 800;
+  z-index: 60;
+}
+
+/* Workflow overlay */
+#workflow { position: fixed; inset: 0; background: rgba(8, 15, 19, 0.85); backdrop-filter: blur(6px); z-index: 45; display: none; overflow: auto; padding: 18px; }
+#workflow.show { display: block; }
+.window { max-width: 1120px; margin: 0 auto; }
+.wtop { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--line); padding-bottom: 16px; margin-bottom: 22px; }
+.wtop h2 { font-size: 22px; font-weight: 900; margin: 0; }
+.wtop p { font-size: 13px; color: var(--muted); margin: 4px 0 0; }
+.wgrid { display: grid; grid-template-columns: 1.35fr 0.65fr; gap: 24px; }
+.steps { padding-left: 52px; position: relative; }
+.steps:before { content: ""; position: absolute; left: 16px; top: 15px; bottom: 35px; width: 4px; background: var(--line); border-radius: 2px; }
+.step { position: relative; padding: 0 0 24px; min-height: 92px; display: flex; align-items: flex-start; gap: 18px; }
+.step-copy { flex: 1; min-width: 0; }
+.step-action { flex: 0 0 auto; align-self: center; display: flex; flex-direction: column; align-items: stretch; }
+.step-action button.attention {
+  background: var(--gold) !important;
+  color: #131f24 !important;
+  box-shadow: 0 4px 0 var(--gold-lip) !important;
+}
+.step-action button:disabled { opacity: 0.45; cursor: not-allowed; }
+.dot { position: absolute; left: -52px; top: 0; width: 35px; height: 35px; border-radius: 50%; background: var(--panel2); border: 2px solid var(--line); display: grid; place-items: center; font-weight: 900; z-index: 1; }
+.step.current .dot { background: var(--gold); border-color: var(--gold-lip); color: #131f24; }
+.step.done .dot { background: var(--accent); border-color: var(--accent-lip); color: #ffffff; }
+.side { background: var(--bg); border: 2px solid var(--line); border-radius: 18px; padding: 18px; height: max-content; }
+.pill { display: inline-block; background: var(--panel2); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; margin-top: 10px; }
+.pagechips span { display: inline-block; background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; margin: 3px; font-size: 11px; font-weight: 700; }
+
+.language-setting-card { display: flex; align-items: center; gap: 12px; padding: 14px; background: var(--bg); border: 2px solid var(--line); border-radius: 16px; }
+.language-setting-icon { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 12px; display: grid; place-items: center; background: rgba(88, 204, 2, 0.16); border: 2px solid var(--accent); color: var(--accent2); font-size: 20px; font-weight: 900; }
+.language-setting-copy { flex: 1; min-width: 0; }
+.language-setting-copy strong, .language-setting-copy small { display: block; }
+.language-setting-copy small { color: var(--muted); font-size: 12px; }
+.language-setting-card select { width: 140px; }
+
+.image-lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.9); z-index: 1000; display: none; align-items: center; justify-content: center; padding: 30px; cursor: zoom-out; }
+.image-lightbox.show { display: flex; }
+.image-lightbox img { max-width: min(94vw, 1400px); max-height: 90vh; object-fit: contain; border: 2px solid var(--line); border-radius: 14px; }
+.image-lightbox button { position: absolute; top: 18px; right: 22px; background: #ffffff; color: #000000; border: 0; border-radius: 50%; width: 42px; height: 42px; font-size: 24px; }
+
+@media (max-width: 940px) {
+  .cards, .lessons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  #app { padding: 20px 16px; }
+  .wgrid, .cm-group { grid-template-columns: 1fr; }
+  .cards, .lessons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #coursePage .course-header { flex-direction: column; align-items: stretch; }
+}
+@media (max-width: 520px) {
+  .cards, .lessons { grid-template-columns: 1fr; }
+}
+
+/* Language selection screen (clean white design) */
+.lang-select-screen{display:none;min-height:100vh;padding:32px 24px;background:#f6f7fb;color:#111827;align-items:center;justify-content:center}
+.lang-select-screen.active{display:flex}
+.lang-select-shell{width:min(1040px,100%);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:28px;align-items:center}
+.lang-select-left{padding:10px 10px 10px 6px}
+.lang-brand-mark{display:inline-flex;align-items:center;gap:12px;margin-bottom:28px;padding:10px 14px;border-radius:16px;background:#ffffff;border:1px solid #e5e7eb;box-shadow:0 4px 14px rgba(17,24,39,.04)}
+.lang-brand-mark img{width:38px;height:38px;border-radius:10px;display:block}
+.lang-brand-mark span{font-size:16px;font-weight:800;color:#111827;letter-spacing:-.01em}
+.lang-select-eyebrow{margin:0 0 14px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#6b7280}
+.lang-select-title{margin:0;font-size:clamp(36px,5vw,60px);line-height:1.06;font-weight:800;color:#111827;letter-spacing:-.03em}
+.lang-select-title span{color:#6b7280}
+.lang-select-sub{margin:22px 0 0;max-width:560px;font-size:17px;line-height:1.75;color:#5b6472;font-weight:500}
+.lang-select-points{margin-top:28px;display:flex;flex-direction:column;gap:12px}
+.lang-point{display:flex;align-items:center;gap:12px;font-size:14px;color:#4b5563;font-weight:600}
+.lang-point-dot{width:8px;height:8px;border-radius:999px;background:#111827;flex:0 0 8px;box-shadow:0 0 0 4px rgba(17,24,39,.06)}
+.lang-select-card{background:#ffffff;border:1px solid #e5e7eb;border-radius:28px;padding:32px 28px 26px;box-shadow:0 20px 50px rgba(17,24,39,.08)}
+.lang-field-label{display:block;margin-bottom:10px;font-size:14px;font-weight:700;color:#374151}
+.lang-select-control{position:relative}
+.lang-dropdown{width:100%;appearance:none;-webkit-appearance:none;-moz-appearance:none;padding:16px 48px 16px 16px;border-radius:14px;border:1px solid #d1d5db;background:#fff;color:#111827;font-size:16px;font-weight:600;line-height:1.4;outline:none;transition:border-color .16s ease, box-shadow .16s ease;cursor:pointer}
+.lang-dropdown:hover{border-color:#9ca3af}
+.lang-dropdown:focus{border-color:#111827;box-shadow:0 0 0 4px rgba(17,24,39,.06)}
+.lang-dropdown option{color:#111827;background:#fff}
+.lang-select-caret{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:#6b7280;pointer-events:none}
+.lang-error{min-height:20px;margin:10px 2px 0;font-size:13px;line-height:1.5;color:#dc2626;font-weight:600}
+.lang-continue-btn{margin-top:18px;width:100%;padding:16px 20px;border:0;border-radius:14px;background:#111827;color:#ffffff;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 10px 24px rgba(17,24,39,.18);transition:transform .16s ease, box-shadow .16s ease, background .16s ease}
+.lang-continue-btn:hover{background:#000000;transform:translateY(-1px);box-shadow:0 14px 28px rgba(17,24,39,.22)}
+.lang-continue-btn:active{transform:translateY(0)}
+.lang-select-note{margin:18px 2px 0;font-size:13px;line-height:1.7;color:#6b7280}
+@media (max-width: 900px){
+  .lang-select-shell{grid-template-columns:1fr;gap:18px}
+  .lang-select-left{padding:0}
+  .lang-select-sub{max-width:none}
+}
+@media (max-width: 560px){
+  .lang-select-screen{padding:20px 16px}
+  .lang-select-card{padding:24px 18px;border-radius:22px}
+  .lang-select-title{font-size:40px}
+}
+</style>
+</head><body>
+<section id="splash" class="screen welcome-splash active"><div style="display:flex;flex-direction:column;align-items:center;gap:18px"><img src="logo256.png" alt="Slide Dictionary" style="width:92px;height:92px;border-radius:24px;box-shadow:0 8px 0 rgba(0,0,0,0.28)"><div class="welcome-word">WELCOME</div></div></section>
+<section id="nameScreen" class="screen intro"><div class="intro-box"><h1>What's your name?</h1><input id="nameInput" type="text" placeholder="Enter your full name" autocomplete="name"><button class="primary" onclick="saveNameAndContinue()">Next</button><p id="nameError" style="color:#ff7777;margin:12px 0 0"></p></div></section>
+<section id="languageScreen" class="screen lang-select-screen">
+  <div class="lang-select-shell">
+    <div class="lang-select-left">
+      <div class="lang-brand-mark">
+        <img src="logo256.png" alt="Slide Dictionary logo">
+        <span>Slide Dictionary</span>
+      </div>
+      <p class="lang-select-eyebrow">Language setup</p>
+      <h1 class="lang-select-title">Choose your language<br><span>to translate</span></h1>
+      <p class="lang-select-sub">Pick the language you want your slides translated into. You can change this later from Settings.</p>
+      <div class="lang-select-points">
+        <div class="lang-point"><span class="lang-point-dot"></span><span>Made for study slides and class materials</span></div>
+        <div class="lang-point"><span class="lang-point-dot"></span><span>Your choice is saved on this device</span></div>
+      </div>
+    </div>
+    <div class="lang-select-card">
+      <label class="lang-field-label" for="targetLanguageSelect">Translate to</label>
+      <div class="lang-select-control">
+        <select id="targetLanguageSelect" class="lang-dropdown" aria-label="Choose translation language">
+          <option value="" disabled selected>Select a language</option>
+          <option value="Assamese">Assamese</option>
+          <option value="Bengali">Bengali</option>
+          <option value="Bodo">Bodo</option>
+          <option value="Dogri">Dogri</option>
+          <option value="Goan Konkani">Goan Konkani</option>
+          <option value="Gujarati">Gujarati</option>
+          <option value="Hindi">Hindi</option>
+          <option value="Kannada">Kannada</option>
+          <option value="Kashmiri (Arabic)">Kashmiri (Arabic)</option>
+          <option value="Kashmiri (Devanagari)">Kashmiri (Devanagari)</option>
+          <option value="Maithili">Maithili</option>
+          <option value="Malayalam">Malayalam</option>
+          <option value="Manipuri (Bengali)">Manipuri (Bengali)</option>
+          <option value="Manipuri (Meitei)">Manipuri (Meitei)</option>
+          <option value="Marathi">Marathi</option>
+          <option value="Nepali">Nepali</option>
+          <option value="Odia">Odia</option>
+          <option value="Punjabi">Punjabi</option>
+          <option value="Sanskrit">Sanskrit</option>
+          <option value="Santali">Santali</option>
+          <option value="Sindhi (Arabic)">Sindhi (Arabic)</option>
+          <option value="Sindhi (Devanagari)">Sindhi (Devanagari)</option>
+          <option value="Tamil">Tamil</option>
+          <option value="Telugu">Telugu</option>
+          <option value="Urdu">Urdu</option>
+        </select>
+        <span class="lang-select-caret" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </div>
+      <p id="languageError" class="lang-error" aria-live="polite"></p>
+      <button class="lang-continue-btn" onclick="confirmLanguageSelection()">Continue</button>
+      <p class="lang-select-note">Supported languages are based on the selected translation model.</p>
+    </div>
+  </div>
+</section>
+<main id="app"><div id="home" class="page active"><header class="top"><div style="display:flex;align-items:center;gap:12px"><img src="logo256.png" alt="Slide Dictionary" style="width:42px;height:42px;border-radius:12px;flex:none;box-shadow:0 3px 0 #263842"><h1 id="welcome">Hello!</h1></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="lesson-add alt" id="toolsBtn" onclick="openTools()">⚙ Tools</button><button class="add" id="addCourseBtn" onclick="show('courseModal')">＋ Add New Course</button></div></header><section class="stats" id="stats"></section><section class="section"><div class="heading"><h2 id="coursesHeading">Here are your courses</h2></div><div id="courseCards" class="cards"></div><div id="noCourses" class="empty">Your courses will appear here.</div></section></div>
+<div id="coursePage" class="page"><header class="course-header"><div class="course-title-block"><h1 id="courseHeading" class="workspace-title"></h1><p id="courseFaculty" class="sub"></p></div><button class="back back-pill" onclick="goHome()"><span class="arr"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></span><span>Back to Courses</span></button></header><section class="section"><div class="heading"><div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap"><h2 id="lessonsHeading">Here are your lessons</h2><div id="cooldownClock" class="cooldown-clock"><span>Claude available in</span><span id="cooldownTime" class="clock-value">05:00:00</span></div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="lesson-add alt" id="importFileBtn" onclick="importFileManual()">📁 Import file</button><button class="lesson-add alt" id="importBtn" onclick="importLesson()">⬇ Import lesson</button></div></div><div id="secTabs" class="sec-tabs" style="display:none"><button id="tabWork" type="button" onclick="setSection('classwork')">Classwork <span id="cntWork"></span></button><button id="tabStream" type="button" onclick="setSection('stream')">Stream <span id="cntStream"></span></button><button id="tabOthers" type="button" onclick="setSection('others')">Others <span id="cntOthers"></span></button></div><div id="lessonCards" class="lessons"></div><div id="noLessons" class="empty">No lessons yet. Import a lesson to get started.</div></section></div></main>
+<div id="courseModal" class="modalbg"><div class="modal course-modal"><div class="mhead cm-head"><div class="cm-title"><span class="cm-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M12 8v6M9 11h6"/></svg></span><div><h2>Add New Course</h2><p class="cm-sub">Set up a course to keep its lessons together.</p></div></div><button class="close" onclick="hide('courseModal')">×</button></div><form id="courseForm" class="cm-form"><div class="cm-body"><div class="cm-group"><div class="field"><label>Course Name <span class="required-star">*</span></label><input id="courseName" type="text" required placeholder="e.g. Computer Fundamentals"></div><div class="field"><label>Faculty Name <span class="required-star">*</span></label><input id="facultyName" type="text" required placeholder="e.g. Dr. Rahman"></div></div><div class="field cm-media"><label>Course Cover Image <span class="optional-tag">Optional</span></label><label class="upload" id="coverImageLabel" for="coverImage">＋ Choose course image</label><input id="coverImage" class="file" type="file" accept="image/*"><p class="filename" id="coverFileName"></p><img id="coverPreview" class="selected-image-preview" alt="Selected course cover preview" style="display:none"></div><div class="field cm-media faculty-field"><label>Faculty Image <span class="optional-tag">Optional</span></label><label class="upload" id="facultyImageLabel" for="facultyImage">＋ Choose faculty image</label><input id="facultyImage" class="file" type="file" accept="image/*"><p class="filename" id="facultyFileName"></p><img id="facultyPreview" class="selected-image-preview faculty-preview" alt="Selected faculty preview" style="display:none"></div></div><div class="cm-foot"><button class="create">Create Course</button></div></form></div></div>
+<div id="editModal" class="modalbg"><div class="modal"><div class="mhead"><h2>Edit Course</h2><button class="close" onclick="hide('editModal')">×</button></div><div class="field"><label>Course Name</label><input id="editName" type="text"></div><div class="field"><label>Faculty Name</label><input id="editFaculty" type="text"></div><div class="field"><label>Course Cover Image <span class="optional-tag">Optional · select to replace</span></label><label class="upload" id="editCoverImageLabel" for="editCoverImage">＋ Choose another image</label><input id="editCoverImage" class="file" type="file" accept="image/*"><p class="filename" id="editCoverFileName">Current image will be kept unless you select a replacement.</p><img id="editCoverPreview" class="selected-image-preview" alt="Selected course cover preview" style="display:none"></div><div class="field"><label>Faculty Image <span class="optional-tag">Optional · select to replace</span></label><label class="upload" id="editFacultyImageLabel" for="editFacultyImage">＋ Choose another image</label><input id="editFacultyImage" class="file" type="file" accept="image/*"><p class="filename" id="editFacultyFileName">Current image will be kept unless you select a replacement.</p><img id="editFacultyPreview" class="selected-image-preview faculty-preview" alt="Selected faculty image preview" style="display:none"></div><button class="create" onclick="saveEdit()">Save Changes</button></div></div>
+<div id="deleteModal" class="modalbg"><div class="modal"><div class="mhead"><h2>Delete?</h2><button class="close" onclick="hide('deleteModal')">×</button></div><p id="deleteText" style="line-height:1.6;margin-bottom:20px"></p><div class="actions"><button onclick="hide('deleteModal')" style="padding:12px;flex:1">Cancel</button><button onclick="confirmDelete()" style="padding:12px;flex:1;background:#c00;color:white;border:0;border-radius:8px">Delete</button></div></div></div>
+<div id="cooldownNotice" class="cooldown-notice" role="alert" aria-live="assertive"><button class="notice-close" type="button" aria-label="Dismiss notification" onclick="dismissCooldownNotice()">×</button><strong>Claude cooldown finished!</strong><span class="notice-body">Your waiting period is over. You can now continue translating your lessons in Slide Dictionary.</span><span id="cooldownFinishedTime" class="notice-time">00:00:00</span></div>
+<div id="imageLightbox" class="image-lightbox" onclick="closeImagePreview()"><button type="button" aria-label="Close image preview" onclick="event.stopPropagation();closeImagePreview()">×</button><img id="imageLightboxImg" alt="Full-size selected image" onclick="event.stopPropagation()"></div>
+<div id="workflow"><div class="window"><header class="wtop"><div><h2 id="wfTitle">New lesson</h2><p id="wfSubtitle">Choose your source PDF to begin.</p></div><button class="wclose" onclick="closeWorkflow()">×</button></header><div class="wgrid"><div><div class="steps">
+<div class="step current" data-n="1"><span class="dot">1</span><div class="step-copy"><h3 id="step1Title">Choose your PDF</h3><p id="step1Description">Select the lesson PDF. Slide Dictionary will keep the original in its current location until the first translated PDF is downloaded.</p><small id="s1">Waiting for PDF selection…</small></div><div class="step-action"><button id="choosePdfBtn" onclick="chooseSourcePdf()">Choose PDF</button><button id="voiceBtn" onclick="replayVoice()" disabled style="margin-top:8px;background:#222;color:#fff;border:1px solid #555">▶ Listen to guide</button></div></div>
+<div class="step" data-n="2"><span class="dot">2</span><div class="step-copy"><h3>Open Claude and paste twice</h3><p>Open Claude using the button. First press <b>Ctrl+V</b> to attach the PDF or PowerPoint file. Slide Dictionary then copies the prompt automatically. Press <b>Ctrl+V</b> again, send the message, and download the result with a filename beginning <b>SLIDE DICTIONARY - </b>.</p><small id="s2">Waiting for the original PDF.</small></div><div class="step-action"><button id="openClaudeBtn" onclick="openClaude()" disabled>Open Claude</button></div></div>
+<div class="step" data-n="3"><span class="dot">3</span><div class="step-copy"><h3>Automatic download and comparison</h3><p>Slide Dictionary watches your Downloads folder. When it detects a completed SLIDE DICTIONARY PDF, it moves the file, compares pages, updates the translated PDF, and prepares the remaining English pages automatically.</p><small id="s3">This step completes automatically after the download.</small></div></div>
+</div><p class="note">After the download is detected and processed, this window closes automatically. Use Read or Prepare next round on the lesson card to continue.</p></div><aside class="side"><h3>Translation status</h3><div id="wfSummary" class="summary">No file selected.</div><span id="wfStatus" class="pill">Waiting for PDF</span><div class="bar"><div id="wfFill" class="fill"></div></div><div id="wfProgress" class="summary">0% complete</div><div id="pageResults" style="display:none"><h4>Translated pages</h4><div id="translatedPages" class="pagechips"></div><h4 style="margin-top:13px">Pages still needing translation</h4><div id="remainingPages" class="pagechips"></div></div></aside></div></div></div>
+<div id="importModal" class="modalbg"><div class="modal"><div class="mhead"><h2>Import a lesson</h2><button class="close" onclick="hide('importModal')">×</button></div>
+<p class="privnote imp-intro">Choose the file you want to study, then the translated copy that helps you understand it. PDF, PowerPoint (.ppt, .pptx) and similar files work.</p><div class="imp-steps"><div class="imp-step active" id="impStep1"><div class="imp-badge"><span class="n">1</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#04140f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></div><div class="imp-body"><div class="imp-label">Your file to study <span class="required-star">*</span></div><button type="button" class="upload imp-pick" onclick="pickImp('imp1')" id="imp1Btn"><span class="imp-plus">＋</span><span>Choose file</span></button></div></div><div class="imp-step locked" id="impStep2"><div class="imp-badge"><span class="n">2</span><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="#04140f" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg></div><div class="imp-body"><div class="imp-label">Translated copy (helper) <span class="required-star">*</span><span class="imp-wait">Unlocks after step 1</span></div><button type="button" class="upload imp-pick" onclick="pickImp('imp2')" id="imp2Btn" disabled><span class="imp-plus">＋</span><span>Choose file</span></button><p class="privnote imp-note">Its pages must be in the same order as your file.</p></div></div></div><button class="create" id="impGo" disabled onclick="runImport()">Import lesson</button></div></div>
+<div id="toolsModal" class="modalbg"><div class="modal"><div class="mhead"><h2>Tools</h2><button class="close" onclick="hide('toolsModal')">×</button></div>
+<div class="field"><label>Keep these words in English (one per line)</label><textarea id="glossaryBox" rows="6" style="width:100%;padding:10px;border-radius:8px;background:var(--bg);color:var(--text);border:1px solid var(--line)"></textarea><button class="create" style="margin-top:8px" onclick="saveGlossary()">Save glossary</button></div>
+<div class="field language-setting"><label>Translation language</label><div class="language-setting-card"><div class="language-setting-icon" style="font-size:18px;font-weight:800;color:#1f5f3a">A</div><div class="language-setting-copy"><strong>Translate slides to</strong><small>Choose the language used for translation</small></div><select id="targetLangSetting" onchange="setTargetLanguage(this.value)">
+<option value="Assamese">Assamese</option>
+<option value="Bengali">Bengali</option>
+<option value="Bodo">Bodo</option>
+<option value="Dogri">Dogri</option>
+<option value="Goan Konkani">Goan Konkani</option>
+<option value="Gujarati">Gujarati</option>
+<option value="Hindi">Hindi</option>
+<option value="Kannada">Kannada</option>
+<option value="Kashmiri (Arabic)">Kashmiri (Arabic)</option>
+<option value="Kashmiri (Devanagari)">Kashmiri (Devanagari)</option>
+<option value="Maithili">Maithili</option>
+<option value="Malayalam">Malayalam</option>
+<option value="Manipuri (Bengali)">Manipuri (Bengali)</option>
+<option value="Manipuri (Meitei)">Manipuri (Meitei)</option>
+<option value="Marathi">Marathi</option>
+<option value="Nepali">Nepali</option>
+<option value="Odia">Odia</option>
+<option value="Punjabi">Punjabi</option>
+<option value="Sanskrit">Sanskrit</option>
+<option value="Santali">Santali</option>
+<option value="Sindhi (Arabic)">Sindhi (Arabic)</option>
+<option value="Sindhi (Devanagari)">Sindhi (Devanagari)</option>
+<option value="Tamil">Tamil</option>
+<option value="Telugu">Telugu</option>
+<option value="Urdu">Urdu</option>
+</select></div></div><div class="field"><button class="create" onclick="doBackup()">Back up courses and lessons</button></div><div class="field"><button class="create" onclick="doRestore()">Restore from backup</button></div>
+<p class="privnote">How it works: 1) Add a lesson and choose a PDF. 2) Open Claude, press Ctrl+V twice, send, and download. 3) Slide Dictionary checks the pages and opens the reader. Reader keys: Page Up/Down, V view, B bookmark, N note, Home/End. Everything except the translation step works offline.</p></div></div>
+
+<div id="toast" class="toast"></div>
+<script>
+const PROMPT=`I have this PowerPoint/PDF slide deck and I want it translated into natural, human-like Bangla so I can understand and study it. Translate directly on the original slides by replacing the English text with Bangla text in the exact same positions, font sizes, colors, alignment, and layout. Preserve all images, diagrams, backgrounds, shapes, and slide design. Create a duplicate PDF with the same number and order of pages as the translated pages only. Do NOT put translations underneath slides, do NOT add translation boxes or panels, and do NOT add extra pages. Keep technical terms, abbreviations, formulas, code, names, course codes, and institution names in English wherever students would normally use them in English. Use a proper Bangla font that correctly displays joined Bangla letters. Translate as many complete pages as you can. IMPORTANT: if you estimate that you may run out of time or response capacity within about 1 minute (including 30 seconds), immediately create and provide the PDF containing the pages you have fully translated so far; do not wait until the entire document is finished. If you have only partly translated a page, skip that incomplete page and include only fully translated pages in the PDF. Do not include untranslated original pages in the translated output. I will return later to continue with the remaining pages. Save the translated PDF using this exact Windows-safe filename format: SLIDE DICTIONARY - [the original file name].pdf. Keep the original file name after the prefix`;
+const $=id=>document.getElementById(id);let bridge=null,courses=[],activeId=null,editId=null,deleteInfo=null,wLessonId=null,pendingCourseId=null,pendingLessons={};
+function courseGradient(c){let h=0,s=55,l=42,m;c=String(c||'#58a700').trim();
+if(m=c.match(/^#([0-9a-f]{6})$/i)){let n=parseInt(m[1],16),r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255,mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;l=(mx+mn)/2;s=d?d/(1-Math.abs(2*l-1)):0;h=d?(mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4)*60:0;if(h<0)h+=360;s*=100;l*=100}
+else if(m=c.match(/hsl\(\s*([\d.]+)[ ,]+([\d.]+)%[ ,]+([\d.]+)%/i)){h=+m[1];s=+m[2];l=+m[3]}
+s=Math.min(78,Math.max(38,s));l=Math.min(48,Math.max(36,l));
+const _duoPairs=[["#58cc02","#89e219"],["#58a700","#58cc02"],["#ffc800","#ff9600"],["#ce82ff","#a543eb"],["#ff4b4b","#ff9600"],["#7ed321","#58cc02"]];const _dp=_duoPairs[Math.abs(Math.round(h/60))%_duoPairs.length];return `linear-gradient(135deg,${_dp[0]} 0%,${_dp[1]} 100%)`}
+const palette=["#58cc02","#58a700","#ffc800","#ff9600","#ce82ff","#ff4b4b","#89e219","#7ed321","#ffb52e","#a5ed6e","#46a302","#e5a400"];
+function showScreen(id){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');if(id==='nameScreen')setTimeout(()=>{$('nameInput').focus();$('nameInput').select()},80)}
+function boot(){if(localStorage.getItem('onboardingDone')==='1'){startApp();return}showScreen('splash');setTimeout(()=>showScreen('nameScreen'),3500)}
+$('nameInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();saveNameAndContinue()}});
+function saveNameAndContinue(){let n=$('nameInput').value.trim();if(!n){$('nameError').textContent='Please enter your name.';return}localStorage.setItem('userName',n);localStorage.setItem('userLanguage', localStorage.getItem('userLanguage')||'English');localStorage.setItem('onboardingDone','1');syncLanguages();startApp()}
+let acctHas=false;function showAcct(has){acctHas=has;$('acctCreate').style.display=has?'none':'block';$('acctLogin').style.display=has?'block':'none';$('acctDone').style.display='none'}
+function openClaudeSite(){if(bridge)bridge.openUrl('https://claude.ai/login');let d=$('acctDone');d.textContent=acctHas?'I am logged in. Continue':'I have created my account. Continue';d.style.display='block'}
+function getTargetLanguage(){var v=localStorage.getItem('targetLanguage') || localStorage.getItem('userLanguage') || 'Bengali'; if(v==='Bangla') v='Bengali'; return v;}
+function syncLanguages(){var target=getTargetLanguage(); if(bridge&&bridge.setLanguages) bridge.setLanguages('English', target)}
+function confirmLanguageSelection(){
+  var sel = document.getElementById('targetLanguageSelect');
+  var err = document.getElementById('languageError');
+  var value = sel ? sel.value : '';
+  if(!value){ if(err) err.textContent = 'Please select a language to continue.'; if(sel) sel.focus(); return; }
+  if(err) err.textContent = '';
+  localStorage.setItem('targetLanguage', value==='Bangla' ? 'Bengali' : value);
+  // Keep UI language stable (existing UI strings support English/Bangla).
+  if(!localStorage.getItem('userLanguage')) localStorage.setItem('userLanguage','English');
+  finishOnboarding();
+}
+function finishOnboarding(lang){if(lang){localStorage.setItem('targetLanguage', lang);} localStorage.setItem('onboardingDone','1');syncLanguages();startApp()}
+function startApp(){initGlobalCooldown();syncLanguages();document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$('app').classList.add('visible');let lang=localStorage.getItem('userLanguage')||'English',name=localStorage.getItem('userName')||'User';$('welcome').textContent=(lang==='Bangla'?'হ্যালো, ':'Hello, ')+name+'!';if(lang==='Bangla'){const set=(id,v)=>{const el=$(id);if(el)el.textContent=v};set('coursesHeading','আপনার কোর্সগুলো');set('lessonsHeading','আপনার লেসনগুলো');set('noCourses','আপনার কোর্সগুলো এখানে দেখা যাবে।');set('noLessons','এখনও কোনো লেসন নেই। একটি লেসন ইম্পোর্ট করুন।');set('importFileBtn','ফাইল ইম্পোর্ট');set('importBtn','লেসন ইম্পোর্ট')}try{courses=JSON.parse(localStorage.getItem('userCourses')||'[]');if(!Array.isArray(courses))courses=[]}catch{courses=[]}courses.forEach(c=>{if(!c.id)c.id=crypto.randomUUID();if(!Array.isArray(c.lessons))c.lessons=[];const _badFac=/^(?:loading(?:\.{3}|…)?|fetching(?:\.{3}|…)?|\.{2,})$/i;if(c.faculty&&_badFac.test(String(c.faculty).trim()))c.faculty='Google Classroom';c.lessons=c.lessons.filter(l=>!!l.translatedPath||l.source==='classroom'||l.source==='manual')});try{pendingLessons=JSON.parse(localStorage.getItem('pendingLessons')||'{}')||{}}catch{pendingLessons={}}renderCourses();renderStats()}
+function save(){localStorage.setItem('userCourses',JSON.stringify(courses));localStorage.setItem('pendingLessons',JSON.stringify(pendingLessons))}function show(id){$(id).classList.add('show')}function hide(id){$(id).classList.remove('show')}function notify(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',3000)}
+const COOLDOWN_MS=5*60*60*1000;
+const COOLDOWN_END_KEY='pptbuddyClaudeCooldownEnd';
+const COOLDOWN_DISMISSED_KEY='pptbuddyClaudeCooldownDismissedEnd';
+let cooldownTicker=null;
+function cooldownEnd(){return Number(localStorage.getItem(COOLDOWN_END_KEY)||0)}
+function cooldownActive(){return cooldownEnd()>Date.now()}
+function startGlobalCooldown(){
+  if(cooldownActive())return;
+  const end=Date.now()+COOLDOWN_MS;
+  localStorage.setItem(COOLDOWN_END_KEY,String(end));
+  localStorage.removeItem(COOLDOWN_DISMISSED_KEY);
+  scheduleExternalCooldownNotice(end);
+  updateCooldownUI();
+  notify('Translation is incomplete. Claude may have reached its usage limit. Please wait five hours before trying again.');
+}
+function scheduleExternalCooldownNotice(end){
+  if(!bridge || !bridge.scheduleCooldownFinishedNotification)return;
+  bridge.scheduleCooldownFinishedNotification(String(end),function(result){
+    if(result==='Scheduled'){
+      localStorage.setItem('pptbuddyExternalNoticeScheduled',String(end));
+      console.info('Slide Dictionary desktop notification scheduled.');
+    }else{
+      localStorage.removeItem('pptbuddyExternalNoticeScheduled');
+      console.error('Slide Dictionary desktop notification could not be scheduled:',result);
+      notify('Windows could not schedule the outside-app notification. Check the Slide Dictionary log in AppData\\Roaming\\Slide Dictionary\\logs.');
+    }
+  });
+}
+function dismissCooldownNotice(){
+  localStorage.setItem(COOLDOWN_DISMISSED_KEY,String(cooldownEnd()));
+  $('cooldownNotice').classList.remove('show');
+}
+function updateCooldownUI(){
+  const end=cooldownEnd(), left=end-Date.now();
+  const clock=$('cooldownClock'), notice=$('cooldownNotice');
+  if(left>0){
+    clock.classList.add('active');
+    const seconds=Math.ceil(left/1000);
+    const h=Math.floor(seconds/3600),m=Math.floor((seconds%3600)/60),s=seconds%60;
+    $('cooldownTime').textContent=[h,m,s].map(n=>String(n).padStart(2,'0')).join(':');
+    notice.classList.remove('show');
+  }else{
+    clock.classList.remove('active');
+    const dismissed=Number(localStorage.getItem(COOLDOWN_DISMISSED_KEY)||0);
+    if(end>0 && dismissed!==end)notice.classList.add('show');
+    else notice.classList.remove('show');
+  }
+  // The countdown is informational only. Users may still open Claude,
+  // including to upgrade their plan or use a different account.
+}
+function initGlobalCooldown(){
+  const end=cooldownEnd();if(end>Date.now() && localStorage.getItem('pptbuddyExternalNoticeScheduled')!==String(end)){scheduleExternalCooldownNotice(end);}
+  if(cooldownTicker)clearInterval(cooldownTicker);
+  updateCooldownUI();
+  cooldownTicker=setInterval(updateCooldownUI,1000);
+}
+
+function fileAsDataUrl(file){return new Promise((resolve,reject)=>{if(!file)return resolve('');const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error||new Error('Could not read image file.'));reader.readAsDataURL(file)})}
+function saveImageFile(dataUrl,courseId,type){return new Promise((resolve,reject)=>{if(!dataUrl)return resolve('');if(!bridge)return reject(new Error('Slide Dictionary image storage is not ready. Please try again.'));bridge.saveCourseImage(dataUrl,courseId,type,result=>{let value;try{value=JSON.parse(result)}catch{value=result}if(value&&value.error)return reject(new Error(value.error));if(typeof value!=='string'||!value)return reject(new Error('Could not save the selected image.'));resolve(value)})})}
+async function storeUploadedImage(file,courseId,type){if(!file)return '';return saveImageFile(await fileAsDataUrl(file),courseId,type)}
+async function migrateLegacyCourseImages(){if(!bridge)return;let changed=false;for(const course of courses){for(const kind of ['faculty','cover']){const key=kind+'Image',value=course[key];if(typeof value==='string'&&value.startsWith('data:image/')){try{course[key]=await saveImageFile(value,course.id,kind);changed=true}catch(error){console.error('Could not migrate '+key+' for course '+course.id,error)}}}}if(changed){try{save();renderCourses();notify('Course images optimized and saved.')}catch(error){notify('Could not save course data: '+error.message)}}}
+
+function bindImagePicker(inputId,nameId,previewId,labelId,selectedLabel){const input=$(inputId),name=$(nameId),preview=$(previewId),label=$(labelId);input.addEventListener('change',()=>{const file=input.files&&input.files[0];if(file){name.textContent='Selected: '+file.name;if(label)label.textContent=selectedLabel;if(preview){const url=URL.createObjectURL(file);if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);preview.dataset.objectUrl=url;preview.src=url;preview.style.display='block'}}})}
+[['facultyImage','facultyFileName','facultyPreview','facultyImageLabel','＋ Choose another one'],['coverImage','coverFileName','coverPreview','coverImageLabel','＋ Choose another one'],['editCoverImage','editCoverFileName','editCoverPreview','editCoverImageLabel','＋ Choose another image'],['editFacultyImage','editFacultyFileName','editFacultyPreview','editFacultyImageLabel','＋ Choose another image']].forEach(x=>bindImagePicker(...x));
+function openImagePreview(src){if(!src)return;$('imageLightboxImg').src=src;$('imageLightbox').classList.add('show')}function closeImagePreview(){$('imageLightbox').classList.remove('show');$('imageLightboxImg').removeAttribute('src')}['facultyPreview','coverPreview','editFacultyPreview','editCoverPreview'].forEach(id=>$(id).addEventListener('click',e=>{e.stopPropagation();openImagePreview(e.currentTarget.src)}));
+$('courseForm').onsubmit=async e=>{e.preventDefault();let n=$('courseName').value.trim(),f=$('facultyName').value.trim();if(!n||!f)return;try{let id=crypto.randomUUID();let c={id,name:n,faculty:f,facultyImage:await storeUploadedImage($('facultyImage').files[0],id,'faculty'),coverImage:await storeUploadedImage($('coverImage').files[0],id,'cover'),color:palette.find(x=>!courses.some(y=>y.color===x))||`hsl(${courses.length*137%360},55%,42%)`,lessons:[]};courses.push(c);save();renderCourses();e.target.reset();$('facultyFileName').textContent=$('coverFileName').textContent='';$('facultyImageLabel').textContent='＋ Choose faculty image';$('coverImageLabel').textContent='＋ Choose course image';hide('courseModal')}catch(err){alert('Could not create course: '+err.message)}};
+function renderCourses(){$('courseCards').innerHTML='';$('noCourses').style.display=courses.length?'none':'flex';courses.forEach(c=>{let card=document.createElement('article');card.className='card';card.tabIndex=0;card.setAttribute('role','button');card.setAttribute('aria-label','Open course '+c.name);card.style.cursor='pointer';card.addEventListener('click',()=>openCourse(c.id));card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openCourse(c.id)}});let h=document.createElement('div');h.className='coverhead';h.style.background=courseGradient(c.color);let t=document.createElement('h3');t.textContent=c.name;let f=document.createElement('div');f.className='faculty';f.textContent=c.faculty;h.append(t,f);let av=document.createElement('div');av.className='avatar';if(c.facultyImage){let im=document.createElement('img');im.src=c.facultyImage;let pos=c.facultyPosition||{x:50,y:50};im.style.objectPosition=`${Number(pos.x??50)}% ${Number(pos.y??50)}%`;av.title='Drag the photo to reposition it inside the circle';let drag=null;av.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();e.stopPropagation();let r=av.getBoundingClientRect(),scale=Math.max(r.width/im.naturalWidth,r.height/im.naturalHeight);drag={x:e.clientX,y:e.clientY,px:Number(pos.x??50),py:Number(pos.y??50),overflowX:Math.max(1,im.naturalWidth*scale-r.width),overflowY:Math.max(1,im.naturalHeight*scale-r.height)};av.setPointerCapture(e.pointerId);av.style.cursor='grabbing'});av.addEventListener('pointermove',e=>{if(!drag)return;e.preventDefault();e.stopPropagation();let x=Math.max(0,Math.min(100,drag.px-(e.clientX-drag.x)/drag.overflowX*100));let y=Math.max(0,Math.min(100,drag.py-(e.clientY-drag.y)/drag.overflowY*100));im.style.objectPosition=`${x}% ${y}%`;pos={x,y}});const finishDrag=e=>{if(!drag)return;e.stopPropagation();drag=null;av.style.cursor='grab';c.facultyPosition={x:Math.round(pos.x),y:Math.round(pos.y)};try{save()}catch(err){notify('Could not save photo position: '+err.message)}};av.addEventListener('pointerup',finishDrag);av.addEventListener('pointercancel',finishDrag);av.addEventListener('click',e=>e.stopPropagation()) ;av.append(im)}else av.textContent=(c.faculty||'?').split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();h.append(av);let b=document.createElement('div');b.className='coverbody';if(c.coverImage){let im=document.createElement('img');im.src=c.coverImage;b.append(im)}else{let strong=document.createElement('strong');strong.textContent=c.name;b.append(strong)}let foot=document.createElement('div');foot.className='cardfoot';let m=document.createElement('div');m.className='menu';let d=document.createElement('button');d.className='dots';d.innerHTML='<span class="dot-stack" aria-hidden="true"><i></i><i></i><i></i></span>';let drop=document.createElement('div');drop.className='drop';[['Open Course',()=>openCourse(c.id)],['Edit Course',()=>editCourse(c.id)],['Delete Course',()=>askDelete('course',c.id)]].forEach(([label,fn])=>{let x=document.createElement('button');x.textContent=label;x.onclick=e=>{e.stopPropagation();fn()};drop.append(x)});d.onclick=e=>{e.stopPropagation();drop.classList.toggle('show')};m.append(d,drop);foot.append(m);card.append(h,b,foot);$('courseCards').append(card)});renderStats()}
+document.addEventListener('click',()=>document.querySelectorAll('.drop').forEach(x=>x.classList.remove('show')));
+function openCourse(id){let c=courses.find(x=>x.id===id);if(!c)return;activeId=id;$('home').classList.remove('active');$('coursePage').classList.add('active');$('courseHeading').textContent=c.name;$('courseFaculty').textContent=c.faculty;lessonSection='classwork';renderLessons()}function goHome(){activeId=null;$('coursePage').classList.remove('active');$('home').classList.add('active')}
+let lessonSection='classwork';
+function setSection(s){lessonSection=s;renderLessons()}
+// Classroom lists files in the order teachers uploaded them, not 1,2,3 ... -> order by the lecture number in the title
+function lessonNum(n){n=String(n||'');let m=n.match(/(?:lecture|lec|chapter|ch|week|class|unit|part|topic|slide|module)s?\.?\s*[-_#:]?\s*(\d+)/i)||n.match(/(\d+)/);return m?parseInt(m[1],10):Infinity}
+function lessonCmp(a,b){const x=lessonNum(a.name),y=lessonNum(b.name);if(x!==y)return x<y?-1:1;return String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'})}
+function importCourseFromClassroom(){if(!bridge){alert('Desktop integration is not connected.');return}bridge.classroomExtensionSeen(seen=>{if(!seen){openClassroomCourseModal();return}bridge.startClassroomCourseImport();notify(T('Opening Google Classroom… click “Import all courses” at the bottom-left of the page.','গুগল ক্লাসরুম খুলছে… পেজের নিচে বাঁ দিকে “Import all courses” চাপুন।'))})}
+function renderLessons(){
+let c=courses.find(x=>x.id===activeId);
+$('lessonCards').innerHTML='';
+let allLs=c?.lessons||[];
+const isPdfLesson=l=>/\.(pdf|pptx?|ppsx?|odp)$/i.test(l.originalPath||l.originalName||'');
+const secOf=l=>((l.source==='classroom'||l.source==='manual')&&l.section==='stream')?'stream':'classwork';
+const workPdfLs=allLs.filter(l=>isPdfLesson(l)&&secOf(l)==='classwork');
+const streamPdfLs=allLs.filter(l=>isPdfLesson(l)&&secOf(l)==='stream');
+const otherLs=allLs.filter(l=>!isPdfLesson(l));
+const isCls=!!(c&&(c.classroomKey||allLs.some(l=>l.source==='classroom'||l.section==='stream')||otherLs.length>0));
+let ls=allLs;
+$('secTabs').style.display=isCls?'flex':'none';
+if(isCls){
+  $('cntWork').textContent='('+workPdfLs.length+')';
+  $('cntStream').textContent='('+streamPdfLs.length+')';
+  if($('cntOthers'))$('cntOthers').textContent='('+otherLs.length+')';
+  $('tabWork').classList.toggle('on',lessonSection==='classwork');
+  $('tabStream').classList.toggle('on',lessonSection==='stream');
+  if($('tabOthers'))$('tabOthers').classList.toggle('on',lessonSection==='others');
+  ls=(lessonSection==='others'?otherLs:(lessonSection==='stream'?streamPdfLs:workPdfLs)).slice().sort(lessonCmp);
+}
+$('noLessons').style.display=ls.length?'none':'flex';
+$('noLessons').textContent=(isCls&&allLs.length)?(lessonSection==='others'?T('No other files downloaded yet.','এখনো অন্য কোনো ফাইল ডাউনলোড হয়নি।'):T('Nothing in this section yet.','এই সেকশনে এখনো কিছু নেই।')):T('No lessons yet. Add your first lesson.','এখনো কোনো লেসন নেই। প্রথম লেসনটি যোগ করুন।');
+let pdfLs=lessonSection==='others'?[]:ls.filter(isPdfLesson);
+let fileLs=lessonSection==='others'?ls:(isCls?[]:ls.filter(l=>!isPdfLesson(l)));
+pdfLs.forEach(l=>{
+  let wrap=document.createElement('div');
+  wrap.className='lesson-wrap';
+
+  let card=document.createElement('article');
+  card.className='lesson';
+
+  let info=document.createElement('div');
+  let h=document.createElement('h3');
+  let p=document.createElement('p');
+  h.textContent=l.name;
+  p.textContent=l.originalName||'No file';
+  info.append(h,p);
+
+  let actions=document.createElement('div');
+  actions.className='lesson-actions';
+
+  let read=document.createElement('button');
+  read.className='read-btn';
+  read.innerHTML='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5.5A1.5 1.5 0 0 1 3.5 4H9a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H3.5A1.5 1.5 0 0 1 2 16z"/><path d="M22 5.5A1.5 1.5 0 0 0 20.5 4H15a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5h6a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Read</span>';
+  read.disabled=!(l.translatedPath||l.originalPath);
+  read.onclick=()=>readLessonFor(l.id);
+  actions.append(read);
+
+  // Translation workflow removed for now (future translation mechanism will be added).
+
+
+  if(!l.translatedPath && l.originalPath){
+    let tr=document.createElement('button');
+    tr.textContent=l.translationBusy?(l.translationText || (l.translationProgress?`Translating ${l.translationProgress}%`:'Translating...')):'Translate';
+    tr.title='Translate with built-in offline translator';
+    tr.disabled=!!l.translationBusy;
+    tr.onclick=()=>translateBuiltin(l);
+    actions.append(tr);
+  }
+
+
+  let menu=document.createElement('div');
+  menu.className='menu lesson-menu';
+  let dots=document.createElement('button');
+  dots.className='dots';
+  dots.type='button';
+  dots.innerHTML='<span class="dot-stack" aria-hidden="true"><i></i><i></i><i></i></span>';
+  dots.setAttribute('aria-label','Lesson options');
+  dots.setAttribute('aria-haspopup','true');
+
+  let drop=document.createElement('div');
+  drop.className='drop';
+  let del=document.createElement('button');
+  del.textContent='Delete lesson';
+  del.onclick=e=>{
+    e.stopPropagation();
+    drop.classList.remove('show');
+    askDelete('lesson',l.id);
+  };
+  drop.append(del);
+  dots.onclick=e=>{
+    e.stopPropagation();
+    document.querySelectorAll('.drop.show').forEach(el=>{
+      if(el!==drop)el.classList.remove('show');
+    });
+    drop.classList.toggle('show');
+  };
+  menu.append(dots,drop);
+
+  let topRow=document.createElement('div');
+  topRow.className='lesson-toprow';
+  topRow.append(info,menu);
+
+  card.append(topRow,actions);
+
+  let prog=document.createElement('div');
+  prog.className='lesson-progress';
+  let bar=document.createElement('div');
+  bar.className='bar';
+  let fill=document.createElement('div');
+  fill.className='fill';
+  fill.style.width=Math.max(0,Math.min(100,l.translationBusy?(l.translationProgress||0):(l.progress||0)))+'%';
+  bar.append(fill);
+  let label=document.createElement('small');
+  if(l.translationBusy){
+    label.textContent=`Translating… ${l.translationDone||0}/${l.translationTotal||0} pages · ${l.translationProgress||0}%`;
+  }else{
+    label.textContent=l.translatedPath?`${l.translatedPages||0} pages translated · ${l.remainingPages||0} pages remaining · ${l.progress||0}%`:'Not translated yet';
+  }
+  prog.append(bar,label);
+
+  wrap.append(card,prog);
+  $('lessonCards').append(wrap);
+});
+if(fileLs.length)renderFilesFolder(fileLs);
+}
+const FILE_TYPES=[
+  ['Word & Docs',/\.(docx?|odt|rtf|txt)$/i],
+  ['Excel & Sheets',/\.(xlsx?|ods|csv)$/i],
+  ['Email',/\.(eml|msg|mbox)$/i],
+  ['Slides',/\.(pptx?|ppsx?|odp|key)$/i],
+  ['Images',/\.(png|jpe?g|gif|webp|bmp|svg|heic)$/i],
+  ['Audio & Video',/\.(mp3|wav|mp4|mov|webm|mkv|avi)$/i],
+  ['Archives',/\.(zip|rar|7z|tar|gz)$/i]
+];
+function fileCategory(l){const n=(l.originalName||l.originalPath||'').toLowerCase();for(const [t,rx] of FILE_TYPES){if(rx.test(n))return t}return 'Other files'}
+function renderFilesFolder(fileLs){
+  const secOf=l=>((l.source==='classroom'||l.source==='manual')&&l.section==='stream')?'stream':'classwork';
+  const sections=[
+    {id:'classwork',title:T('Downloaded from Classwork','Classwork থেকে ডাউনলোডকৃত ফাইল'),pill:T('Classwork','Classwork'),cls:'is-work'},
+    {id:'stream',title:T('Downloaded from Stream','Stream থেকে ডাউনলোডকৃত ফাইল'),pill:T('Stream','Stream'),cls:'is-stream'}
+  ];
+  sections.forEach(sec=>{
+    const secItems=fileLs.filter(l=>secOf(l)===sec.id);
+    if(!secItems.length)return;
+    const wrap=document.createElement('div');wrap.className='files-folder '+sec.cls;
+    const head=document.createElement('div');head.className='files-folder-head';
+    const srcPill=document.createElement('span');srcPill.className='files-src-pill '+sec.cls;srcPill.textContent=sec.pill;
+    const ht=document.createElement('span');ht.className='files-folder-title';ht.textContent=sec.title;
+    const hc=document.createElement('span');hc.className='files-folder-count';hc.textContent=secItems.length;
+    head.append(srcPill,ht,hc);wrap.append(head);
+    const groups={};
+    secItems.forEach(l=>{const cat=fileCategory(l);(groups[cat]=groups[cat]||[]).push(l)});
+    FILE_TYPES.map(t=>t[0]).concat(['Other files']).forEach(cat=>{
+      const items=groups[cat];if(!items||!items.length)return;
+      const g=document.createElement('div');g.className='files-group';
+      const gt=document.createElement('div');gt.className='files-group-title';gt.textContent=cat+' ('+items.length+')';g.append(gt);
+      items.forEach(l=>{
+        const row=document.createElement('div');row.className='files-row';
+        const meta=document.createElement('div');meta.className='files-meta';
+        const nm=document.createElement('div');nm.className='files-name';nm.textContent=l.name;
+        const sub=document.createElement('div');sub.className='files-sub';sub.textContent=[l.originalName,l.topic].filter(Boolean).join(' · ');
+        meta.append(nm,sub);
+        const rowSrc=document.createElement('span');rowSrc.className='files-src-pill '+sec.cls;rowSrc.textContent=sec.pill;
+        const ext=((l.originalName||'').split('.').pop()||'').toUpperCase().slice(0,6);
+        const badge=document.createElement('span');badge.className='files-badge';badge.textContent=ext||'FILE';
+        const open=document.createElement('button');open.className='open-file-btn';open.textContent='Open';
+        open.onclick=()=>{try{if(bridge)bridge.openLessonFile(l.id)}catch(e){}};
+        row.append(meta,rowSrc,badge,open);g.append(row);
+      });
+      wrap.append(g);
+    });
+    $('lessonCards').append(wrap);
+  });
+}
+function openWorkflowForNewLesson(){if(!activeId)return;wLessonId=null;$('wfTitle').textContent='Add New Lesson';$('wfSubtitle').textContent='Choose the original PDF for this lesson.';$('wfSummary').textContent='No file selected.';$('wfStatus').textContent='Waiting for PDF';progress(0,'0% complete');$('pageResults').style.display='none';resetSteps();$('choosePdfBtn').disabled=false;$('choosePdfBtn').style.display='';$('voiceBtn').disabled=true;$('voiceBtn').style.display='';$('step1Title').textContent='Choose your PDF';$('step1Description').textContent='Select the lesson PDF. Slide Dictionary keeps the original in its current location until the first translated PDF is downloaded.';$('openClaudeBtn').disabled=true;$('workflow').classList.add('show');if(bridge)bridge.startGuidedVoice('চুজ পিডিএফ বাটনটি ক্লিক করে ফাইলটি সিলেক্ট করুন।',true)}
+function chooseSourcePdf(){$('choosePdfBtn').classList.remove('attention');if(bridge)bridge.stopInstructionVoice();if(!bridge){alert('Desktop integration is not connected.');return}bridge.selectLessonFile(activeId,json=>{let result;try{result=JSON.parse(json)}catch(e){alert('Could not read selected file result.');return}if(result.cancelled){syncAttentionButton();if(bridge)bridge.startGuidedVoice('চুজ পিডিএফ বাটনটি ক্লিক করে ফাইলটি সিলেক্ট করুন।',true);return}if(result.error){alert(result.error);return}let l={id:result.id,courseId:activeId,name:result.name,originalName:result.originalName,originalPath:result.originalPath,originalSourcePath:result.originalSourcePath,lessonDir:result.lessonDir,sourcePath:result.originalPath,translatedPath:'',remainingPath:'',translatedPages:0,round:0};pendingLessons[l.id]=l;save();wLessonId=l.id;$('wfTitle').textContent=l.name+' — Translation';$('wfSummary').textContent='Original: '+l.originalName+'\nA private working copy is saved. Your original remains in its current location.';$('wfStatus').textContent='Private working copy ready';setStep(1,'A private working copy was created. Your original file remains in its current location.');setStep(2,'Ready. Open Claude to begin.');$('openClaudeBtn').disabled=false;syncAttentionButton();$('voiceBtn').disabled=false;$('s2').textContent='Ready. Open Claude, paste the PDF, then paste the prompt.';if(bridge)bridge.watchLesson(JSON.stringify({lessonId:l.id,courseId:activeId,sourcePath:l.sourcePath,originalPath:l.originalPath,originalSourcePath:l.originalSourcePath,lessonDir:l.lessonDir,selectedAt:result.selectedAt}));bridge.startGuidedVoice('ওপেন ক্লড বাটনে ক্লিক করুন।',true)})}
+function lesson(){return courses.find(c=>c.id===activeId)?.lessons.find(l=>l.id===wLessonId)||courses.flatMap(c=>c.lessons||[]).find(l=>l.id===wLessonId)||pendingLessons[wLessonId]||null}
+// merged single app: built-in offline translation engine
+function translateBuiltin(l){if(!l)return;if(!bridge){notify('Desktop integration is not connected.');return}let pdf=l.sourcePath||l.originalPath||l.originalSourcePath||'';if(!pdf){notify('No PDF was found for this lesson. Wait for Google Classroom downloads to finish, or choose a PDF lesson first.');return}let courseId=l.courseId||activeId;l.translationBusy=true;l.translationProgress=0;l.translationDone=0;l.translationTotal=0;wLessonId=l.id;notify('Translating with built-in offline translator…');progress(0,'Translating… 0 pages');renderLessons();let payload={lessonId:l.id,courseId:courseId,sourcePath:pdf,originalPath:l.originalPath||'',originalSourcePath:l.originalSourcePath||'',lessonDir:l.lessonDir||'',originalName:l.originalName||'',selectedAt:Date.now()};bridge.translateLessonBuiltin(JSON.stringify(payload))}
+function resume(id){wLessonId=id;let l=lesson();if(!l)return;$('wfTitle').textContent=l.name+' — Translation';$('wfSubtitle').textContent='Continue the translation workflow.';$('wfSummary').textContent='Original: '+l.originalName+(l.translatedPath?'\nTranslated pages: '+(l.translatedPages||0):'');$('wfStatus').textContent=l.translatedPath?'Translation saved':'Original PDF ready';$('workflow').classList.add('show');$('choosePdfBtn').style.display='';$('voiceBtn').style.display='';$('voiceBtn').disabled=false;resetSteps();if(l.originalPath){setStep(1,'The working PDF is stored privately. The original is moved only after the first translated download.');setStep(2,'Open Claude and attach the source PDF.');$('openClaudeBtn').disabled=cooldownActive()}if(l.translatedPath){setStep(3,'Translated output detected and saved.');progress(l.progress||100,`${l.translatedPages||0} pages translated.`)}if(bridge&&l.sourcePath)bridge.watchLesson(JSON.stringify({lessonId:l.id,courseId:activeId,sourcePath:l.sourcePath,originalPath:l.originalPath,originalSourcePath:l.originalSourcePath,lessonDir:l.lessonDir}))}
+function syncAttentionButton(){document.querySelectorAll('.step-action button').forEach(b=>b.classList.remove('attention'));let current=document.querySelector('.step.current');if(!current)return;let n=Number(current.dataset.n);let target=n===1?$('choosePdfBtn'):n===2?$('openClaudeBtn'):null;if(target&&!target.disabled&&target.style.display!=='none')target.classList.add('attention')}
+function resetSteps(){document.querySelectorAll('.step').forEach(el=>{let n=+el.dataset.n;el.classList.toggle('done',false);el.classList.toggle('current',n===1);el.querySelector('.dot').textContent=n});['s1','s2','s3'].forEach((id,i)=>$(id).textContent=['Waiting for PDF selection…','Waiting for the original PDF.','This step completes automatically after the download.'][i]);syncAttentionButton()}
+function setStep(n,msg){document.querySelectorAll('.step').forEach(el=>{let k=+el.dataset.n;el.classList.toggle('done',k<n);el.classList.toggle('current',k===n);el.querySelector('.dot').textContent=k<n?'✓':k});if(msg&&$('s'+n))$('s'+n).textContent=msg;syncAttentionButton()}
+function closeWorkflow(){if(bridge)bridge.stopInstructionVoice();let l=lesson();if(l&&pendingLessons[l.id]&&Number(l.translatedPages||0)===0&&bridge){bridge.cancelUnfinishedLesson(l.id,l.originalPath,l.originalSourcePath,raw=>{try{JSON.parse(raw)}catch(e){console.warn('Could not confirm restoration of the original PDF.',e)}});delete pendingLessons[l.id];save();}if(bridge&&l&&pendingLessons[l.id]===undefined&&l.id){}$('workflow').classList.remove('show')}
+function openClaude(){let l=lesson();if(!l||!bridge)return;$('openClaudeBtn').classList.remove('attention');bridge.stopInstructionVoice();bridge.openClaudeForLesson(l.uploadPath||l.sourcePath||l.originalPath,l.id);setStep(2,'Claude opened. Press Ctrl+V to attach the file, then press Ctrl+V again to paste the prompt.');$('openClaudeBtn').classList.remove('attention');$('wfStatus').textContent='Waiting for Claude paste and download';/* Voice starts only after the embedded browser reports ready. */}
+function progress(n,t){$('wfFill').style.width=Math.max(0,Math.min(100,n))+'%';$('wfProgress').textContent=t}
+function readLesson(){let l=lesson();if(l)readLessonFor(l.id)}function readLessonFor(id){let l=courses.flatMap(c=>c.lessons||[]).find(x=>x.id===id);if(!l||!bridge)return;const orig=l.originalPath||'';const trans=l.translatedPath||'';if(trans||/\.pdf$/i.test(orig)){bridge.openSplitReader(orig,trans);return}if(orig&&bridge.openLessonFile){bridge.openLessonFile(l.id);return}notify('No PDF file is available yet.')}
+function copyRemaining(){let l=lesson();if(l)copyRemainingFor(l.id)}
+function copyRemainingFor(id){
+ let l=courses.flatMap(c=>c.lessons||[]).find(x=>x.id===id);
+ if(!l||!bridge)return;
+ wLessonId=id;resume(id);
+ $('wfTitle').textContent=l.name+' — Continue translation';
+ $('wfSubtitle').textContent='Using the remaining PDF already saved inside this lesson.';
+ $('wfStatus').textContent='Finding saved remaining pages';
+ $('wfSummary').textContent='Slide Dictionary will automatically use the remaining PDF from this lesson. You do not need to select a file.';
+ progress(0,'Preparing the saved remaining pages…');
+ $('choosePdfBtn').style.display='none';
+ $('voiceBtn').style.display='';$('voiceBtn').disabled=false;
+ $('step1Title').textContent='Saved remaining PDF';
+ $('step1Description').textContent='Slide Dictionary automatically locates the remaining pages in this lesson folder. No file selection is required.';
+ $('s1').textContent='Locating the saved remaining PDF…';
+ $('openClaudeBtn').disabled=true;
+ bridge.prepareRemainingForLesson(id,function(raw){
+  let result;try{result=JSON.parse(raw)}catch(e){$('wfStatus').textContent='Could not prepare file';alert('Could not read the remaining PDF preparation result.');return}
+  if(result.error){$('wfStatus').textContent='Remaining PDF not found';$('s1').textContent=result.error;alert(result.error);return}
+  l.remainingPath=result.remainingPath;l.sourcePath=result.remainingPath;l.uploadPath=result.path;save();
+  bridge.copyFileToClipboard(result.path);
+  $('wfSummary').textContent='Original: '+l.originalName+'\nRemaining pages automatically found and converted to PowerPoint.';
+  $('wfStatus').textContent='PowerPoint file copied';
+  $('wfSubtitle').textContent='The saved remaining pages are ready.';
+  setStep(1,'Saved remaining PDF found and converted automatically.');
+  setStep(2,'Ready. Open Claude and paste the PowerPoint file, then paste the prompt.');
+  $('s2').textContent='First Ctrl+V attaches the PPTX. Slide Dictionary then copies the prompt for your second Ctrl+V.';
+  $('openClaudeBtn').disabled=false;syncAttentionButton();
+  bridge.watchLesson(JSON.stringify({lessonId:l.id,courseId:activeId,sourcePath:l.sourcePath,originalPath:l.originalPath,originalSourcePath:l.originalSourcePath,lessonDir:l.lessonDir}));
+  bridge.startGuidedVoice('ওপেন ক্লড বাটনে ক্লিক করুন।',true);
+ });
+}
+function replayVoice(){if(bridge)bridge.playInstructionVoice();else notify('Voice playback is available in the desktop application.')}
+function copyPromptManually(){if(bridge)bridge.copyPrompt();}
+function onTranslationProgress(raw){let r;try{r=JSON.parse(raw)}catch(e){return}let l=courses.flatMap(c=>c.lessons||[]).find(x=>x.id===r.lessonId)||pendingLessons[r.lessonId];if(!l)return;let pct=Number(r.pct!=null?r.pct:r.progress);if(!Number.isFinite(pct))pct=0;pct=Math.max(0,Math.min(100,pct));l.translationBusy=r.state!=='failed'&&r.state!=='done';if(r.state==='failed')l.translationBusy=false;l.translationProgress=pct;l.translationDone=r.done||0;l.translationTotal=r.total||0;l.translationText=r.text||'';if(wLessonId===l.id){progress(pct,r.text||`Translating... ${pct}%`);$('wfStatus').textContent=r.state==='failed'?'Translation failed':'Translating...';}renderLessons();renderStats();}
+function onTranslationDetected(json){let r;try{r=JSON.parse(json)}catch(e){return}let l=courses.flatMap(c=>c.lessons||[]).find(x=>x.id===r.lessonId)||pendingLessons[r.lessonId];if(!l)return;l.translationBusy=false;l.translationProgress=100;if(pendingLessons[r.lessonId]){let targetCourse=courses.find(c=>c.id===l.courseId);if(!targetCourse)return;targetCourse.lessons.push(l);delete pendingLessons[r.lessonId]}l.translatedPath=r.translatedPath;if(r.originalPath)l.originalPath=r.originalPath;l.remainingPath=r.remainingPath||'';l.sourcePath=r.remainingPath||l.sourcePath;l.translatedPages=(l.translatedPages||0)+(r.translatedPages||0);l.remainingPages=r.remainingPages||0;l.progress=Number.isFinite(r.progress)?r.progress:100;l.round=r.round||((l.round||0)+1);if(Number(l.remainingPages)>0)startGlobalCooldown();save();if(wLessonId===l.id){$('wfSummary').textContent='Original: '+l.originalName+'\nTranslated pages: '+l.translatedPages+'\nRemaining pages: '+l.remainingPages;$('wfStatus').textContent='Download detected and compared';setStep(4,'Download detected, moved and compared automatically.');progress(l.progress,`${l.translatedPages} translated; ${l.remainingPages} still need translation.`);$('pageResults').style.display='block';chips('translatedPages',r.translatedPageNumbers||[]);chips('remainingPages',r.remainingPageNumbers||[]);$('workflow').classList.remove('show')}renderLessons();renderStats();notify('Download detected. Your translated pages are ready.');if(bridge)bridge.closeEmbeddedClaude();setTimeout(()=>{if(l.translatedPath&&bridge)bridge.openSplitReader(l.originalPath,l.translatedPath)},450)}
+function chips(id,arr){let el=$(id);el.innerHTML='';if(!arr||!arr.length){el.textContent='None';return}arr.forEach(n=>{let s=document.createElement('span');s.textContent='Page '+n;el.append(s)})}
+function editCourse(id){editId=id;let c=courses.find(x=>x.id===id);$('editCoverImageLabel').textContent='＋ Choose another image';$('editFacultyImageLabel').textContent='＋ Choose another image';$('editName').value=c.name;$('editFaculty').value=c.faculty;$('editFacultyImage').value='';$('editCoverImage').value='';[['editCoverPreview',c.coverImage],['editFacultyPreview',c.facultyImage]].forEach(([id,url])=>{let el=$(id);if(url){el.src=url;el.style.display='block'}else{el.removeAttribute('src');el.style.display='none'}});$('editCoverFileName').textContent=c.coverImage?'Current course cover selected · choose another image to replace it.':'No course cover selected.';$('editFacultyFileName').textContent=c.facultyImage?'Current faculty image selected · choose another image to replace it.':'No faculty image selected.';show('editModal')}
+async function saveEdit(){let c=courses.find(x=>x.id===editId);try{let old={...c};c.name=$('editName').value.trim();c.faculty=$('editFaculty').value.trim();if(!c.name||!c.faculty)throw Error('Both names are required.');if($('editFacultyImage').files[0]){c.facultyImage=await storeUploadedImage($('editFacultyImage').files[0],c.id,'faculty');c.facultyPosition={x:50,y:50};}if($('editCoverImage').files[0])c.coverImage=await storeUploadedImage($('editCoverImage').files[0],c.id,'cover');try{save()}catch(e){Object.assign(c,old);throw e}renderCourses();if(activeId===c.id){$('courseHeading').textContent=c.name;$('courseFaculty').textContent=c.faculty}hide('editModal')}catch(e){alert(e.message)}}
+function askDelete(type,id){deleteInfo={type,id};$('deleteText').textContent=type==='course'?'Deleting this course also deletes its lessons and files permanently. Are you sure?':'Delete this lesson and its associated files?';show('deleteModal')}
+async function confirmDelete(){try{if(deleteInfo.type==='course'){let i=courses.findIndex(c=>c.id===deleteInfo.id),c=courses[i];if(bridge)bridge.deleteCourseFolder(c.id);courses.splice(i,1);save();if(activeId===c.id)goHome();renderCourses()}else{let c=courses.find(x=>x.id===activeId),i=c.lessons.findIndex(l=>l.id===deleteInfo.id),l=c.lessons[i];if(bridge)bridge.deleteLessonFolder(l.id);c.lessons.splice(i,1);save();renderLessons();if(wLessonId===l.id)closeWorkflow()}hide('deleteModal')}catch(e){alert('Could not delete: '+e.message)}}
+
+function T(en,bn){return localStorage.getItem('userLanguage')==='Bangla'?bn:en}
+function renderStats(){const ls=courses.flatMap(c=>c.lessons||[]),done=ls.reduce((a,l)=>a+(Number(l.translatedPages)||0),0),left=ls.reduce((a,l)=>a+(Number(l.remainingPages)||0),0);const el=$('stats');if(el)el.innerHTML=[[courses.length,T('Courses','কোর্স')],[ls.length,T('Lessons','লেসন')],[done,T('Pages translated','অনুবাদিত পৃষ্ঠা')],[left,T('Pages remaining','বাকি পৃষ্ঠা')]].map(([n,t])=>`<div class="stat"><b>${n}</b><span>${t}</span></div>`).join('')}
+function openTools(){show('toolsModal');const t=$('targetLangSetting'); if(t) t.value=getTargetLanguage(); const u=$('uiLang'); if(u) u.value=localStorage.getItem('userLanguage')||'English'; if(bridge&&bridge.getGlossary) bridge.getGlossary(t=>{if($('glossaryBox'))$('glossaryBox').value=t||''})}
+function saveGlossary(){if(bridge){bridge.setGlossary($('glossaryBox').value);notify(T('Glossary saved.','শব্দতালিকা সংরক্ষিত।'))}}
+function setUiLang(v){localStorage.setItem('userLanguage',v);location.reload()}
+function setTargetLanguage(v){localStorage.setItem('targetLanguage',v);syncLanguages();notify('Translation language saved: '+v)}
+function doBackup(){if(bridge)bridge.startBackup(JSON.stringify({userCourses:courses,pendingLessons}))}
+function doRestore(){if(bridge&&confirm(T('Restoring replaces your current courses. Continue?','রিস্টোর করলে বর্তমান কোর্স বদলে যাবে। চালিয়ে যাবেন?')))bridge.startRestore()}
+function onBackupFinished(raw){let r={};try{r=JSON.parse(raw)}catch{}if(r.error)alert(r.error);else if(r.path)notify(T('Backup saved.','ব্যাকআপ সংরক্ষিত।'))}
+function onRestoreFinished(raw){let r={};try{r=JSON.parse(raw)}catch{}if(r.error){alert(r.error);return}if(r.data){let d=JSON.parse(r.data);localStorage.setItem('userCourses',JSON.stringify(d.userCourses||[]));localStorage.setItem('pendingLessons',JSON.stringify(d.pendingLessons||{}));location.reload()}}
+let imp={},impTimers=[];
+function impSet(k,state){const st=$(k==='imp1'?'impStep1':'impStep2');st.classList.remove('locked','active','done');st.classList.add(state);$(k+'Btn').disabled=(state==='locked')}
+function impReset(){impTimers.forEach(clearTimeout);impTimers=[];imp={};['imp1','imp2'].forEach(k=>{const b=$(k+'Btn');b.classList.remove('chosen');b.innerHTML='<span class="imp-plus">＋</span><span>Choose file</span>'});impSet('imp1','active');impSet('imp2','locked');$('impGo').disabled=true;$('impGo').classList.remove('ready')}
+function importLesson(){impReset();show('importModal')}
+function impShowChosen(k,name){const b=$(k+'Btn');b.classList.add('chosen');b.textContent='';const n=document.createElement('span');n.className='imp-file-name';n.textContent=name;n.title=name;const c=document.createElement('span');c.className='imp-change';c.textContent=T('Change','পরিবর্তন');b.append(n,c)}
+function pickImp(k){if(!bridge)return;if(k==='imp2'&&!imp.imp1)return;bridge.pickPresentationFile(k==='imp1'?'Choose the file you will study':'Choose the translated copy',raw=>{let r={};try{r=JSON.parse(raw)}catch{}if(!r.path)return;imp[k]=r.path;impShowChosen(k,r.name);
+if(k==='imp1'){impSet('imp1','done');if(!imp.imp2)impTimers.push(setTimeout(()=>impSet('imp2','active'),600));else $('impGo').disabled=false}
+else{impSet('imp2','done');impTimers.push(setTimeout(()=>{if(imp.imp1&&imp.imp2){$('impGo').disabled=false;$('impGo').classList.add('ready')}},600))}})}
+function runImport(){if(!activeId||!bridge||!imp.imp1||!imp.imp2)return;$('impGo').disabled=true;$('impGo').textContent='Importing…';bridge.startImportTranslatedLesson(activeId,imp.imp1,imp.imp2)}
+function clsSetMode(m){$('clsCoursePart').style.display=m==='course'?'':'none';$('clsLessonPart').style.display=m==='course'?'none':'';$('clsTitle').textContent=m==='course'?'Import a course from Google Classroom':'Get lessons from Google Classroom'}
+function openClassroomCourseModal(){if(!bridge){alert('Desktop integration is not connected.');return}bridge.classroomExtensionSeen(seen=>{if(seen){bridge.startClassroomCourseImport();notify(T('Opening Google Classroom… click “Import all courses” (bottom-left of the page).','গুগল ক্লাসরুম খুলছে… পেজের নিচে বাঁ পাশে “Import all courses” চাপুন।'));return}openClassroomCourseDialog()})}
+function openClassroomCourseDialog(){clsSetMode('course');$('clsCourseList').innerHTML='';$('clsCourseStatus').textContent='';show('classroomModal');if(!bridge)return;bridge.classroomExtensionSeen(v=>{if(v)onClassroomExtConnected()});bridge.classroomStoreUrl(u=>{if(u){$('clsStoreRow').style.display='block';$('clsManual').style.display='none'}})}
+function startClassroomCourses(){if(!bridge){alert('Desktop integration is not connected.');return}bridge.startClassroomCourseImport();$('clsCourseStatus').textContent=T('Classroom is opening in your browser… click “Import to Slide Dictionary” on a course card. You can keep this window open to follow the progress.','ক্লাসরুম ব্রাউজারে খুলছে… কোর্স কার্ডে “Import to Slide Dictionary” চাপুন। অগ্রগতি দেখতে এই উইন্ডোটি খোলা রাখতে পারেন।')}
+function _cleanClsFaculty(v){const s=String(v||'').replace(/\s+/g,' ').trim();return(!s||/^(?:loading(?:\.{3}|…)?|fetching(?:\.{3}|…)?|google(?:\s+classroom)?|classroom|\.{2,}|—|-)$/i.test(s))?'':s}
+async function onClassroomCourseRequest(raw){let r;try{r=JSON.parse(raw)}catch(e){return}const reply=o=>{if(bridge)bridge.classroomCourseResolved(r.reqId,JSON.stringify(o))};try{if(!$('app').classList.contains('visible'))throw Error('Slide Dictionary is not ready yet. Finish the welcome screens first, then try again.');const fac=_cleanClsFaculty(r.faculty);let c=courses.find(x=>x.classroomKey===r.key),created=false;if(!c){const id=crypto.randomUUID();c={id,name:r.name,faculty:fac||'Google Classroom',classroomKey:r.key,section:r.section||'',facultyImage:'',coverImage:'',color:palette.find(x=>!courses.some(y=>y.color===x))||`hsl(${courses.length*137%360},55%,42%)`,lessons:[]};if(r.photoDataUrl){try{c.facultyImage=await saveImageFile(r.photoDataUrl,id,'faculty')}catch(e){console.warn('faculty photo not saved',e)}}courses.push(c);created=true;save();renderCourses()}else{let changed=false;if(fac&&!_cleanClsFaculty(c.faculty)){c.faculty=fac;changed=true}if(r.photoDataUrl&&!c.facultyImage){try{c.facultyImage=await saveImageFile(r.photoDataUrl,c.id,'faculty');changed=true}catch(e){console.warn('faculty photo not saved',e)}}if(changed){save();renderCourses();if(activeId===c.id)$('courseFaculty').textContent=c.faculty}}reply({courseId:c.id,created})}catch(e){reply({error:String((e&&e.message)||e)})}}
+const clsProg={};
+function updateClsProgress(r){const o=clsProg[r.key]||(clsProg[r.key]={});o.name=r.name||o.name||'Course';o.state=r.state;o.text=r.text||'';if(typeof r.downloadPct==='number')o.downloadPct=r.downloadPct;else if(typeof r.pct==='number')o.downloadPct=r.pct;if(r.state==='done')o.downloadPct=100;renderClsProg()}
+function renderClsProg(){const box=$('clsProg'),keys=Object.keys(clsProg);if(!keys.length){box.style.display='none';return}box.style.display='block';box.textContent='';const h=document.createElement('div');h.style.cssText='font-weight:900;font-size:14px;margin-bottom:12px;color:#fff';h.textContent=T('Classroom Downloads','ক্লাসরুম ডাউনলোড');box.append(h);keys.forEach(k=>{const o=clsProg[k],dl=Math.max(0,Math.min(100,Number(o.downloadPct!=null?o.downloadPct:(o.state==='done'?100:0)))),row=document.createElement('div');row.style.cssText='margin:0 0 12px;padding:10px 12px;border-radius:14px;background:#22353f;border:2px solid #37464f';const n=document.createElement('div');n.style.cssText='font-weight:800;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:8px;color:#fff';n.textContent=o.name;const top=document.createElement('div');top.style.cssText='display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#afbec6;margin-bottom:3px';const s1=document.createElement('span');s1.textContent=T('Downloading','ডাউনলোড হচ্ছে');const s2=document.createElement('span');s2.style.color='#fff';s2.textContent=(o.state==='fail'?'!':dl+'%');top.append(s1,s2);const bar=document.createElement('div');bar.style.cssText='height:8px;border-radius:999px;background:#131f24;overflow:hidden';const fill=document.createElement('div');fill.style.cssText='height:100%;border-radius:999px;transition:width .25s ease;background:'+(o.state==='fail'?'#ff4b4b':'#58cc02');fill.style.width=dl+'%';bar.append(fill);const t=document.createElement('div');t.style.cssText='margin-top:5px;color:#afbec6;font-size:11.5px;font-weight:700';t.textContent=o.text||'';row.append(n,top,bar,t);box.append(row)});if(keys.every(k=>clsProg[k].state!=='busy')){clearTimeout(window._clsProgT);window._clsProgT=setTimeout(()=>{keys.forEach(k=>{if(clsProg[k].state!=='busy')delete clsProg[k]});renderClsProg()},7000)}else clearTimeout(window._clsProgT)}
+function onClassroomNotice(raw){let r;try{r=JSON.parse(raw)}catch(e){return}if(r.type==='progress'){updateClsProgress(r);return}let msg=r.added?T(`${r.name}: ${r.added} new lesson(s) downloaded`+(r.skipped?` · ${r.skipped} already in Slide Dictionary`:''),`${r.name}: ${r.added}টি নতুন লেসন ডাউনলোড হয়েছে`+(r.skipped?` · ${r.skipped}টি আগে থেকেই ছিল`:'')):(r.found?T(`${r.name}: nothing new — all ${r.found} files are already in Slide Dictionary`,`${r.name}: নতুন কিছু নেই — ${r.found}টি ফাইলই আগে থেকে আছে`):T(`${r.name}: course added, but no slides/PDFs were found`,`${r.name}: কোর্স যোগ হয়েছে, কিন্তু কোনো স্লাইড/পিডিএফ পাওয়া যায়নি`));if(r.blocked)msg+=T(` · ${r.blocked} could not be downloaded`,` · ${r.blocked}টি ডাউনলোড করা যায়নি`);notify(msg);let li=document.createElement('li');li.textContent=(r.added||!r.found?'✓ ':'• ')+msg;$('clsCourseList').append(li)}
+function importFileManual(){
+  if(!activeId)return;
+  if(!bridge||!bridge.importManualToCourse){alert('Desktop integration is not connected.');return}
+  const targetSec=lessonSection==='stream'?'stream':'classwork';
+  bridge.importManualToCourse(activeId,targetSec,raw=>{
+    let r={};try{r=JSON.parse(raw)}catch{}
+    if(r.error){alert(r.error);return}
+    if(r.cancelled)return;
+    if(r.started)notify(T('Adding '+r.started+' file(s) to this course…','এই কোর্সে '+r.started+'টি ফাইল যুক্ত হচ্ছে…'));
+  });
+}
+function _launchClassClassroomLinks(c,classKey){
+  const ck=(classKey||(c&&c.classroomKey)||'').trim();
+  if(ck&&c&&c.classroomKey!==ck){c.classroomKey=ck;save();}
+  if(bridge.startClassroomClassImport)bridge.startClassroomClassImport(activeId,ck);
+  else bridge.startClassroomImport(activeId);
+  notify(ck
+    ? T('Opening class Stream & Classwork in Microsoft Edge…','মাইক্রোসফট এজে এই ক্লাসের Stream ও Classwork খুলছে…')
+    : T('Opening Google Classroom in Microsoft Edge…','মাইক্রোসফট এজে গুগল ক্লাসরুম খুলছে…'));
+}
+function openClassroomModal(){
+  if(!activeId)return;
+  const c=courses.find(x=>x.id===activeId);
+  const directOpen=()=>{
+    const localKey=(c&&c.classroomKey)||'';
+    if(localKey||!bridge.getClassroomClassKey){_launchClassClassroomLinks(c,localKey);return}
+    bridge.getClassroomClassKey(activeId,found=>_launchClassClassroomLinks(c,found));
+  };
+  if(bridge&&bridge.classroomExtensionSeen){
+    bridge.classroomExtensionSeen(seen=>{
+      if(seen){directOpen();return}
+      clsSetMode('lesson');$('clsList').innerHTML='';show('classroomModal');
+      bridge.classroomStoreUrl(u=>{if(u){$('clsStoreRow').style.display='block';$('clsManual').style.display='none'}});
+    });
+    return;
+  }
+  clsSetMode('lesson');$('clsList').innerHTML='';show('classroomModal');
+}
+function clsOpenExt(b){if(!bridge)return;bridge.prepareClassroomExtension(raw=>{let r={};try{r=JSON.parse(raw)}catch(e){}if(r.error){alert(r.error);return}$('clsPath').textContent=r.path;bridge.openBrowserExtensionsPage(b,ok=>{if(!ok)alert(T('That browser was not found. Open its extensions page yourself by typing edge://extensions or chrome://extensions in the address bar.','ব্রাউজারটি পাওয়া যায়নি। অ্যাড্রেস বারে edge://extensions বা chrome://extensions লিখে নিজে খুলুন।'))});notify(T('Folder path copied. Paste it in step 3.','পাথ কপি হয়েছে। ৩ নম্বর ধাপে পেস্ট করুন।'))})}
+function clsCopyPath(){let t=$('clsPath').textContent;if(bridge&&t.indexOf(':')>0)bridge.copyText(t)}
+function onClassroomExtConnected(){let e=$('clsExtStatus');e.classList.add('ok');e.textContent='✓ Extension connected · এক্সটেনশন যুক্ত হয়েছে'}
+function startClassroom(){if(!bridge){alert('Desktop integration is not connected.');return}const c=courses.find(x=>x.id===activeId);const ck=(c&&c.classroomKey)||'';if(bridge.startClassroomClassImport)bridge.startClassroomClassImport(activeId,ck);else bridge.startClassroomImport(activeId);$('clsStatus').textContent=ck?'Opening this class Stream & Classwork in Microsoft Edge… new files are added automatically.':'Waiting for downloads from Google Classroom… new files are added to this course automatically.';$('clsStop').style.display=''}
+function stopClassroom(){if(bridge)bridge.stopClassroomImport();$('clsStatus').textContent='Stopped. Click “Open Google Classroom” to start again.';$('clsStop').style.display='none'}
+function onClassroomLessons(raw){let r;try{r=JSON.parse(raw)}catch(e){return}if(r.error){notify(r.error);return}let c=courses.find(x=>x.id===r.courseId);if(!c)return;c.lessons.push(r.lesson);save();if(activeId===r.courseId)renderLessons();renderStats();let li=document.createElement('li');li.textContent='✓ '+r.lesson.name;$('clsList').append(li);let li2=li.cloneNode(true);$('clsCourseList').append(li2);if(Date.now()-(window._clsToast||0)>5000){window._clsToast=Date.now();notify(T('Lessons are being added from Google Classroom.','গুগল ক্লাসরুম থেকে লেসন যোগ হচ্ছে।'))}}
+function onImportFinished(raw){$('impGo').textContent='Import lesson';let r={};try{r=JSON.parse(raw)}catch{$('impGo').disabled=false;return}if(r.error){alert(r.error);$('impGo').disabled=false;return}let c=courses.find(x=>x.id===activeId);if(!c)return;c.lessons.push(Object.assign({courseId:activeId},r.lesson));save();renderLessons();renderStats();hide('importModal');$('impGo').disabled=false;notify(T('Lesson imported.','লেসন যোগ হয়েছে।'))}
+
+function initBridge(){if(!window.QWebChannel||!window.qt)return;new QWebChannel(qt.webChannelTransport,ch=>{bridge=ch.objects.slidedictionaryBridge;window.bridge=bridge;bridge.translationDetected.connect(onTranslationDetected);bridge.translationProgress.connect(onTranslationProgress);bridge.importFinished.connect(onImportFinished);bridge.classroomLessonsAdded.connect(onClassroomLessons);bridge.classroomExtensionConnected.connect(onClassroomExtConnected);bridge.classroomCourseRequest.connect(onClassroomCourseRequest);bridge.classroomNotice.connect(onClassroomNotice);bridge.backupFinished.connect(onBackupFinished);bridge.restoreFinished.connect(onRestoreFinished);migrateLegacyCourseImages();bridge.pasteDetected.connect(stage=>{if(stage===7){$('s2').textContent='Claude is ready. Press Ctrl+V to attach the PDF.';bridge.startGuidedVoice('ক্লডের ব্রাউজার প্রস্তুত। এখন কন্ট্রোল এবং ভি চাপুন ফাইলটি যুক্ত করার জন্য।',true)}else if(stage===1){$('s2').textContent='File attached. Translation prompt copied automatically. Press Ctrl+V again.';bridge.startGuidedVoice('এবার অনুবাদের নির্দেশনা পেস্ট করার জন্য আবার কন্ট্রোল এবং ভি চাপুন।',true)}else if(stage===2){$('s2').textContent='Please check that BOTH the PDF and the complete prompt are visible in Claude. Then press Enter or click Send.';bridge.startGuidedVoice('ফাইল এবং সম্পূর্ণ নির্দেশনাটি ক্লডে পেস্ট হয়েছে কিনা দেখে নিন। সব ঠিক থাকলে এন্টার চাপুন অথবা সেন্ড বাটনে ক্লিক করুন।',false)}else if(stage===3){$('s2').textContent='Message sent. Waiting for Claude to prepare the translated PDF.';bridge.startGuidedVoice('মেসেজ পাঠানো হয়েছে। এখন ক্লডের অনুবাদ করা ফাইল তৈরি হওয়ার জন্য অপেক্ষা করুন।',false)}else if(stage===4){$('s2').textContent='Claude download button detected. Downloading the translated PDF automatically.';bridge.startGuidedVoice('ক্লডের তৈরি ফাইল পাওয়া গেছে। এখন স্বয়ংক্রিয়ভাবে ডাউনলোড হচ্ছে।',false)}else if(stage===5){$('s2').textContent='Please check Claude and send the message manually. Slide Dictionary will continue watching for the new PDF.'}else if(stage===6){$('s2').textContent='Claude has presented a downloadable file. Slide Dictionary is starting the download.';bridge.startGuidedVoice('ক্লড অনুবাদ করা ফাইলটি ডাউনলোডের জন্য প্রস্তুত করেছে। এখন ফাইলটি ডাউনলোড করা হচ্ছে।',false)}});bridge.integrationError.connect(msg=>notify(msg))})}
+initBridge();boot();
+
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.menu')){
+    document.querySelectorAll('.drop.show').forEach(el=>el.classList.remove('show'));
+  }
+});
+window.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false});
+['gesturestart','gesturechange','gestureend'].forEach(ev=>window.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+window.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&(e.key==='+'||e.key==='-'||e.key==='='||e.key==='_'||e.key==='0'))e.preventDefault()});
+</script></body></html>
