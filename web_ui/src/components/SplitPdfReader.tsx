@@ -13,6 +13,7 @@ import {
   type LoadedPdf,
 } from '../utils/pdfTools';
 import { computeRetranslatedOrder } from '../utils/order';
+import { formatTranslationStatus } from '../utils/translationStatus';
 import { getSampleSlidePair, SAMPLE_DECKS } from '../utils/sampleDecks';
 import { loadReaderState, saveReaderState } from '../utils/storage';
 import { PdfPageCanvas } from './PdfPageCanvas';
@@ -1171,28 +1172,35 @@ export function SplitPdfReader({
             </div>
 
             {/* Non-blocking page translation status */}
-            {retranslateJob && (
-              <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-30 w-[min(440px,calc(100vw-36px))] bg-[var(--panel)] border-2 border-[var(--accent)] shadow-[0_4px_0_var(--accent-lip),0_12px_32px_rgba(0,0,0,0.45)] rounded-[15px] px-3.5 py-2.5">
-                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
-                  <Loader2 size={14} strokeWidth={2.8} className="animate-spin text-[var(--accent2)] shrink-0" />
-                  <span className="truncate">
-                    Translating page {retranslateJob.displayPos + 1} — you can keep reading other pages
-                  </span>
-                  <span className="ml-auto shrink-0 text-[var(--accent2)] tabular-nums">
-                    {Math.round(retranslateJob.pct)}%
-                  </span>
+            {retranslateJob && (() => {
+              const status = formatTranslationStatus(retranslateJob.text, retranslateJob.pct);
+              const displayPct = Math.round(Math.max(0, Math.min(100, retranslateJob.pct)));
+              return (
+                <div className="absolute bottom-14 left-1/2 -translate-x-1/2 z-30 w-[min(440px,calc(100vw-36px))] bg-[var(--panel)] border-2 border-[var(--accent)] shadow-[0_4px_0_var(--accent-lip),0_12px_32px_rgba(0,0,0,0.45)] rounded-[15px] px-3.5 py-2.5">
+                  <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
+                    <Loader2 size={14} strokeWidth={2.8} className="animate-spin text-[var(--accent2)] shrink-0" />
+                    <span className="inline-flex items-center truncate">
+                      Translating page {retranslateJob.displayPos + 1}
+                      <span className="sd-dots" aria-hidden="true">
+                        <span /><span /><span />
+                      </span>
+                    </span>
+                    <span className="ml-auto shrink-0 text-[var(--accent2)] tabular-nums">
+                      {displayPct > 0 ? `${displayPct}%` : ''}
+                    </span>
+                  </div>
+                  <div className="h-2 mt-2 rounded-full bg-[#2b3e48] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)] sd-progress-stripes transition-[width] duration-300"
+                      style={{ width: `${Math.max(8, Math.min(100, retranslateJob.pct))}%` }}
+                    />
+                  </div>
+                  <p className="m-0 mt-1.5 text-[11px] font-bold text-[var(--muted)] truncate">
+                    {status.detail} · You can keep reading other pages
+                  </p>
                 </div>
-                <div className="h-2 mt-2 rounded-full bg-[#2b3e48] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
-                    style={{ width: `${Math.max(0, Math.min(100, retranslateJob.pct))}%` }}
-                  />
-                </div>
-                <p className="m-0 mt-1.5 text-[11px] font-bold text-[var(--muted)] truncate">
-                  {retranslateJob.text || 'Translating with offline model...'}
-                </p>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Goto input popover */}
             {gotoOpen && (

@@ -12,6 +12,7 @@
   let bridge = null;
   const pendingPage = new Map();
   const pendingLesson = new Map();
+  const pendingConvert = new Map();
   const progressListeners = new Set();
   const queuedLanguages = [];
   let requestSeq = 0;
@@ -93,6 +94,22 @@
       });
     }
 
+    if (b.presentationConverted && b.presentationConverted.connect) {
+      b.presentationConverted.connect(function (requestId, resultJson) {
+        const entry = pendingConvert.get(requestId);
+        if (!entry) return;
+        pendingConvert.delete(requestId);
+        try {
+          const res = JSON.parse(resultJson || '{}');
+          if (res.ok && res.pdfBuffer) {
+            res.pdfBuffer = base64ToArrayBuffer(res.pdfBuffer);
+          }
+          entry.resolve(res);
+        } catch (err) {
+          entry.resolve({ ok: false, message: 'Could not read converted PDF: ' + err });
+        }
+      });
+    }
     // Flush language updates that were queued before the channel was ready.
     while (queuedLanguages.length) {
       const pair = queuedLanguages.shift();
@@ -129,6 +146,24 @@
             b.startTranslatePage(id, JSON.stringify(payload));
           } catch (err) {
             resolve({ ok: false, message: 'Could not send page to translation engine: ' + err });
+          }
+        });
+      },
+      convertPresentation: function (req) {
+        return new Promise(function (resolve) {
+          try {
+            if (!b.startConvertPresentation) {
+              resolve({ ok: false, message: 'Presentation conversion is unavailable in this build.' });
+              return;
+            }
+            const id = nextId();
+            pendingConvert.set(id, { resolve: resolve });
+            b.startConvertPresentation(id, JSON.stringify({
+              fileName: req && req.fileName ? String(req.fileName) : 'presentation.pptx',
+              fileBuffer: bytesToBase64(req.fileBuffer),
+            }));
+          } catch (err) {
+            resolve({ ok: false, message: 'Could not convert presentation: ' + err });
           }
         });
       },

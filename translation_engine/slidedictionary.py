@@ -1,6 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Slide Dictionary Contributors
+# See LICENSE and THIRD_PARTY_NOTICES.md for full attribution and license terms.
 """Slide Dictionary desktop app: HTML UI + native Windows file/clipboard/PDF integration."""
 from __future__ import annotations
-import sys, os, json, time, shutil, subprocess, ctypes, threading, base64, re, zipfile, platform, logging, uuid, warnings, tempfile, struct, secrets
+import sys, os, json, time, shutil, subprocess, ctypes, threading, base64, re, zipfile, platform, logging, hashlib, uuid, warnings, tempfile, struct, secrets
 
 os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
@@ -64,16 +67,16 @@ if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 from reader_panel import ReaderPanel
 
-# --- built-in translation engine (PPTBuddy Offline Suite) ---
+# --- built-in translation engine (Slide Dictionary) ---
 _ENGINE_DIR = _HERE / "translation_engine"
 if str(_ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(_ENGINE_DIR))
 try:
-    import pptbuddy_translate as _pt
-    SLIDEDICTION_TRANSLATE_AVAILABLE = True
+    import slidedictionary_translate as _pt
+    SLIDEDICTIONARY_TRANSLATE_AVAILABLE = True
 except Exception as _pt_exc:  # pragma: no cover - defensive
     _pt = None
-    SLIDEDICTION_TRANSLATE_AVAILABLE = False
+    SLIDEDICTIONARY_TRANSLATE_AVAILABLE = False
     print(f"built-in translation engine unavailable: {_pt_exc}")
 
 _BUILTIN_ENGINE = None
@@ -81,7 +84,7 @@ _BUILTIN_ENGINE_LOCK = threading.RLock()
 
 
 def _get_builtin_translation_engine():
-    """Compatibility placeholder (PPTBuddy suite manages model loading internally)."""
+    """Compatibility placeholder (Slide Dictionary suite manages model loading internally)."""
     return None
 
 APP_NAME = "Slide Dictionary"
@@ -93,8 +96,18 @@ LOG_DIR = APPDATA / "logs"
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(filename=str(LOG_DIR / "Slide Dictionary.log"), level=logging.INFO,
                     format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
-ROOT = _HERE if (_HERE / "english.html").exists() else _HERE.parent
-HTML_FILE = ROOT / "english.html"
+_MEIPASS = Path(getattr(sys, "_MEIPASS", _HERE))
+if (_MEIPASS / "web_ui" / "dist" / "index.html").exists() or (_MEIPASS / "english.html").exists():
+    ROOT = _MEIPASS
+else:
+    ROOT = _HERE if (_HERE / "english.html").exists() else _HERE.parent
+_CLASSIC_HTML = ROOT / "english.html"
+_REACT_HTML = ROOT / "web_ui" / "dist" / "index.html"
+_UI_CHOICE = os.environ.get("SLIDEDICTIONARY_UI", "").strip().lower()
+if _REACT_HTML.exists() and _UI_CHOICE not in ("classic", "old", "legacy"):
+    HTML_FILE = _REACT_HTML
+else:
+    HTML_FILE = _CLASSIC_HTML
 VOICE_CACHE = APPDATA / "voice_cache"
 VOICE_CACHE.mkdir(parents=True, exist_ok=True)
 COURSES_DIR = APPDATA / "Courses"
@@ -184,11 +197,7 @@ def _is_cls_download_name(name):
     """Extension download filename? Accept current and legacy prefixes so older
     downloads are still detected."""
     u = name.upper()
-    return (
-        u.startswith("SLIDE DICTIONARY")
-        or u.startswith("SLIDE DICTION")
-        or u.startswith("PPTBUDDY")
-    )
+    return u.startswith("SLIDE DICTIONARY")
 _cls_lock = threading.RLock()
 
 
@@ -881,7 +890,7 @@ def _discover_extension_origins():
         roots += [cfg / "microsoft-edge", cfg / "google-chrome", cfg / "BraveSoftware" / "Brave-Browser"]
     def _is_sd_ext_text(val):
         s = re.sub(r"[-_\s]+", " ", str(val or "").lower())
-        return ("slide diction" in s or "slidedictionary" in s or "slidediction" in s or "pptbuddy" in s)
+        return ("slide dictionary" in s or "slidedictionary" in s)
 
     for user_data in roots:
         if not user_data.is_dir(): continue
@@ -1080,6 +1089,192 @@ def _open_classroom_urls(urls):
     return False
 
 
+def _web_translation_progress_pct(message: str, previous: int) -> int:
+    """Turn the engine's progress messages into a smooth 0-100 percentage for the React UI."""
+    text = str(message or "").strip()
+    low = text.lower()
+    prev = max(0, min(100, int(previous or 0)))
+
+    def bump(value: float) -> int:
+        return max(prev, max(0, min(100, int(round(value)))))
+
+    if not text:
+        return prev
+    m = re.search(r"translated\s+(\d+)\s*/\s*(\d+)\s+sentences", low)
+    if m:
+        done, total = int(m.group(1)), max(1, int(m.group(2)))
+        return bump(20 + 55 * min(1.0, done / total))
+    m = re.match(r"^(\d+)\s*/\s*(\d+)\s*$", text)
+    if m:
+        done, total = int(m.group(1)), max(1, int(m.group(2)))
+        return bump(76 + 22 * min(1.0, done / total))
+    if low.startswith("done"):
+        return 100
+    if "preparing translation batch" in low:
+        return bump(15)
+    if "detected images" in low or "detection complete" in low:
+        return bump(6)
+    if "detecting real content" in low:
+        return bump(2)
+    if (
+        ("loading" in low and ("model" in low or "translator" in low or "font" in low))
+        or "cpu mode" in low
+        or "downloading indic" in low
+        or "model download" in low
+        or "initializing translator" in low
+    ):
+        return bump(10)
+    if "অনুবাদ" in text or "sentence" in low or "translating" in low:
+        return bump(20 if prev < 20 else prev + 3)
+    if "ocr" in low or "tesseract" in low or "scanning" in low:
+        return bump(4)
+    return prev
+
+
+def _engine_translation_options():
+    """Fast desktop defaults; override with SLIDEDICTIONARY_CPU_MODE / SLIDEDICTIONARY_BEAM."""
+    mode = os.environ.get("SLIDEDICTIONARY_CPU_MODE", "fast").strip().lower()
+    if mode not in ("cool", "balanced", "fast"):
+        mode = "fast"
+    try:
+        beam = int(os.environ.get("SLIDEDICTIONARY_BEAM", "1"))
+    except Exception:
+        beam = 1
+    beam = max(1, min(4, beam))
+    return mode, beam
+
+
+def _layout_engine_settings(data: dict | None = None) -> tuple[str, float, bool]:
+    """Read layout-engine settings from the web UI payload or environment."""
+    data = data or {}
+    engine = str(
+        data.get("layoutEngine")
+        or data.get("layout_engine")
+        or os.environ.get("SLIDEDICTIONARY_LAYOUT_ENGINE")
+        or "auto"
+    ).strip().lower()
+    try:
+        min_font = float(
+            data.get("minFontPx")
+            or data.get("min_font_px")
+            or os.environ.get("SLIDEDICTIONARY_MIN_FONT_PX")
+            or 9.0
+        )
+    except (TypeError, ValueError):
+        min_font = 9.0
+    run_stage2 = bool(
+        data.get("runStage2")
+        or data.get("run_stage2")
+        or os.environ.get("SLIDEDICTIONARY_STAGE2", "").strip().lower()
+        in ("1", "true", "yes", "on")
+    )
+    return engine, max(1.0, min_font), run_stage2
+
+
+def _translation_cache_dir() -> Path:
+    d = APPDATA / "translation_cache"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _doc_cache_key(raw_bytes: bytes, kind: str, extra: str = "") -> str:
+    mode, beam = _engine_translation_options()
+    model = getattr(_pt, "MODEL", "indictrans2") if _pt is not None else "indictrans2"
+    version = getattr(_pt, "TRANSLATION_MEMORY_VERSION", "v1") if _pt is not None else "v1"
+    ocr_flag = 1 if (_pt is not None and _pt.find_tesseract()) else 0
+    header = f"{version}|{model}|{kind}|beam={beam}|mode={mode}|ocr={ocr_flag}|{extra}"
+    digest = hashlib.sha256()
+    digest.update(header.encode("utf-8", "ignore"))
+    digest.update(b"|")
+    digest.update(raw_bytes or b"")
+    return digest.hexdigest()
+
+
+def _doc_cache_get(key: str):
+    try:
+        path = _translation_cache_dir() / f"{key}.pdf"
+        if path.is_file() and path.stat().st_size > 0:
+            return path.read_bytes()
+    except Exception:
+        pass
+    return None
+
+
+def _doc_cache_prune(d: Path) -> None:
+    """Keep the PDF cache small enough for low-disk laptops (LRU, default 256 MB)."""
+    try:
+        limit_mb = max(32, int(os.environ.get("SLIDEDICTIONARY_CACHE_MB", "256")))
+    except Exception:
+        limit_mb = 256
+    limit = limit_mb * 1024 * 1024
+    try:
+        files = []
+        total = 0
+        for p in list(d.glob("*.pdf")) + list(d.glob("*.qa.json")):
+            try:
+                st = p.stat()
+            except Exception:
+                continue
+            files.append((st.st_mtime, st.st_size, p))
+            total += st.st_size
+        if total <= limit:
+            return
+        files.sort(key=lambda item: item[0])  # oldest first
+        for _mtime, size, p in files:
+            if total <= limit:
+                break
+            try:
+                p.unlink()
+                total -= size
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+
+def _doc_cache_put(key: str, data: bytes) -> None:
+    if not data:
+        return
+    try:
+        d = _translation_cache_dir()
+        tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp"
+        tmp.write_bytes(data)
+        tmp.replace(d / f"{key}.pdf")
+        _doc_cache_prune(d)
+    except Exception:
+        logging.exception("could not save translated PDF cache")
+
+
+def _doc_cache_put_qa(key: str, qa_record: dict | None) -> None:
+    if not qa_record:
+        return
+    try:
+        d = _translation_cache_dir()
+        tmp = d / f"{key}.{os.getpid()}.{threading.get_ident()}.tmp.qa.json"
+        tmp.write_text(json.dumps(qa_record, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(d / f"{key}.qa.json")
+    except Exception:
+        logging.exception("could not save translation QA cache")
+
+
+def _doc_cache_get_qa(key: str) -> dict | None:
+    try:
+        path = _translation_cache_dir() / f"{key}.qa.json"
+        if path.is_file():
+            return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return None
+
+
+def _glossary_cache_extra(data: dict) -> str:
+    glossary = data.get("glossary") or []
+    if not isinstance(glossary, list):
+        glossary = []
+    terms = "|".join(sorted(str(x).strip().lower() for x in glossary if str(x).strip()))
+    return f"{data.get('sourceLang', '')}|{data.get('targetLang', '')}|{terms}"
+
+
 class Bridge(QObject):
     translationDetected = Signal(str)
     translationProgress = Signal(str)
@@ -1093,10 +1288,399 @@ class Bridge(QObject):
     classroomCourseRequest = Signal(str)   # extension -> UI: create/find this Classroom course
     classroomNotice = Signal(str)          # extension -> UI: summary of a finished course import
     classroomImmediateImportRequested = Signal(str, str, str, str)
+    translationPageReady = Signal(str, str)    # React UI bridge: requestId, result JSON
+    translationLessonReady = Signal(str, str)  # React UI bridge: requestId, result JSON
+    presentationConverted = Signal(str, str)   # React UI bridge: requestId, result JSON (.ppt/.pptx -> .pdf)
 
     def __init__(self, window):
         super().__init__(); self.window=window
         self.classroomImmediateImportRequested.connect(self.window.start_immediate_classroom_import)
+        self._web_ui_workers = []
+        self._source_language = "en"
+        self._target_language = "bn"
+
+    @Slot(str, str)
+    def syncLanguages(self, source_lang: str, target_lang: str) -> str:
+        """Remember the active source/target pair for offline translation requests."""
+        try:
+            self._source_language = (source_lang or "en").strip().lower() or "en"
+            self._target_language = (target_lang or "bn").strip().lower() or "bn"
+        except Exception:
+            pass
+        logging.info(
+            "Offline language pair synced: %s -> %s",
+            self._source_language, self._target_language,
+        )
+        return "ok"
+
+    def _emit_web_ui_result(self, signal, request_id, result_json):
+        try:
+            signal.emit(str(request_id), str(result_json))
+        except Exception:
+            logging.exception("could not deliver web UI translation result")
+
+    @Slot(result=bool)
+    def prewarmTranslationModel(self):
+        """Load the shared translation model now, off the UI thread, for instant first use."""
+        if not SLIDEDICTIONARY_TRANSLATE_AVAILABLE or _pt is None:
+            return False
+        existing = getattr(self, "_prewarm_worker", None)
+        if existing is not None and existing.isRunning():
+            return True
+        mode, _beam = _engine_translation_options()
+
+        def run():
+            try:
+                _pt.warm_translation_model(cpu_mode=mode)
+                return "warm"
+            except Exception as exc:
+                logging.exception("translation model prewarm failed")
+                return f"error: {exc}"
+
+        worker = BackgroundTask(run, getattr(self, "window", None))
+        self._prewarm_worker = worker
+
+        def cleanup(_value, w=worker):
+            try:
+                if getattr(self, "_prewarm_worker", None) is w:
+                    self._prewarm_worker = None
+            except Exception:
+                pass
+
+        worker.finished_result.connect(cleanup)
+        worker.failed_result.connect(cleanup)
+        worker.start()
+        return True
+
+    @Slot(str, str)
+    def startTranslatePage(self, request_id, payload):
+        """Translate one original PDF page for the React desktop UI (async, base64 in/out)."""
+        try:
+            data = json.loads(payload or "{}")
+        except Exception as exc:
+            self._emit_web_ui_result(self.translationPageReady, request_id,
+                                     json.dumps({"ok": False, "message": f"Bad request: {exc}"}))
+            return
+        if not SLIDEDICTIONARY_TRANSLATE_AVAILABLE or _pt is None:
+            self._emit_web_ui_result(self.translationPageReady, request_id,
+                                     json.dumps({"ok": False, "message": "Translation engine is not available in this build."}))
+            return
+
+        def work():
+            import tempfile
+            raw = base64.b64decode(data.get("originalBuffer") or "")
+            page_index = int(data.get("pageIndex") or 0)
+            from pypdf import PdfReader, PdfWriter
+            reader = PdfReader(BytesIO(raw))
+            if page_index < 0 or page_index >= len(reader.pages):
+                raise RuntimeError("Selected page is outside the original PDF range.")
+            writer = PdfWriter()
+            writer.add_page(reader.pages[page_index])
+            page_io = BytesIO()
+            writer.write(page_io)
+            page_bytes = page_io.getvalue()
+
+            engine_mode, min_font_px, run_stage2 = _layout_engine_settings(data)
+            cache_key = _doc_cache_key(
+                page_bytes,
+                "page",
+                f"{_glossary_cache_extra(data)}|layout={engine_mode}:{min_font_px}:{int(bool(run_stage2))}",
+            )
+            cached = _doc_cache_get(cache_key)
+            if cached:
+                try:
+                    self.translationProgress.emit(json.dumps({
+                        "state": "translating",
+                        "text": "Already translated earlier — loaded instantly from memory.",
+                        "pct": 100,
+                        "progress": 100,
+                    }, ensure_ascii=False))
+                except Exception:
+                    pass
+                return json.dumps({
+                    "ok": True,
+                    "translatedPageBuffer": base64.b64encode(cached).decode("ascii"),
+                    "message": f"Page {page_index + 1} translated (cached).",
+                    "layoutEngine": engine_mode,
+                    "qa": _doc_cache_get_qa(cache_key),
+                    "qaPages": [],
+                    "cached": True,
+                })
+
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sd_web_page_"))
+            try:
+                src_pdf = tmp_dir / f"page_{page_index + 1}_src.pdf"
+                out_pdf = tmp_dir / f"page_{page_index + 1}_translated.pdf"
+                src_pdf.write_bytes(page_bytes)
+
+                progress_state = {"pct": 0}
+
+                def progress(msg):
+                    try:
+                        progress_state["pct"] = _web_translation_progress_pct(msg, progress_state["pct"])
+                        pct = progress_state["pct"]
+                        self.translationProgress.emit(json.dumps({
+                            "state": "translating",
+                            "text": str(msg),
+                            "pct": pct,
+                            "progress": pct,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+
+                mode, beam = _engine_translation_options()
+                res = _pt.process_document(
+                    src=str(src_pdf), out=str(out_pdf), progress=progress, test=False,
+                    beam=beam, cpu_mode=mode,
+                    layout_engine=engine_mode,
+                    min_font_px=min_font_px,
+                    run_stage2=run_stage2,
+                    target_lang=str(data.get("targetLang") or data.get("target_lang") or "bn"),
+                    use_ocr=bool(_pt.find_tesseract()),
+                )
+                output = (res or {}).get("output")
+                if not output or not Path(output).exists():
+                    raise RuntimeError("Translation produced no output.")
+                out_bytes = Path(output).read_bytes()
+                _doc_cache_put(cache_key, out_bytes)
+                qa_record = None
+                qa_path = (res or {}).get("qa_json")
+                if qa_path and Path(qa_path).exists():
+                    try:
+                        qa_record = json.loads(Path(qa_path).read_text(encoding="utf-8"))
+                    except Exception:
+                        qa_record = None
+                _doc_cache_put_qa(cache_key, qa_record)
+                return json.dumps({
+                    "ok": True,
+                    "translatedPageBuffer": base64.b64encode(out_bytes).decode("ascii"),
+                    "message": f"Page {page_index + 1} translated.",
+                    "layoutEngine": (res or {}).get("layout_engine"),
+                    "qa": qa_record,
+                    "qaPages": (res or {}).get("qa_pages") or [],
+                })
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        def run():
+            try:
+                return work()
+            except Exception as exc:
+                logging.exception("web UI page translation failed")
+                return json.dumps({"ok": False, "message": str(exc)})
+
+        worker = BackgroundTask(run, self.window)
+        self._web_ui_workers.append(worker)
+        worker.finished_result.connect(lambda result_json, rid=request_id: self._emit_web_ui_result(self.translationPageReady, rid, result_json))
+        worker.failed_result.connect(lambda err, rid=request_id: self._emit_web_ui_result(self.translationPageReady, rid, json.dumps({"ok": False, "message": str(err)})))
+        worker.finished_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.failed_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.start()
+
+    @Slot(str, str)
+    def startTranslateLesson(self, request_id, payload):
+        """Translate a whole PDF for the React desktop UI (async, base64 in/out)."""
+        try:
+            data = json.loads(payload or "{}")
+        except Exception as exc:
+            self._emit_web_ui_result(self.translationLessonReady, request_id,
+                                     json.dumps({"ok": False, "message": f"Bad request: {exc}"}))
+            return
+        if not SLIDEDICTIONARY_TRANSLATE_AVAILABLE or _pt is None:
+            self._emit_web_ui_result(self.translationLessonReady, request_id,
+                                     json.dumps({"ok": False, "message": "Translation engine is not available in this build."}))
+            return
+
+        def work():
+            import tempfile
+            raw = base64.b64decode(data.get("originalBuffer") or "")
+            engine_mode, min_font_px, run_stage2 = _layout_engine_settings(data)
+            cache_key = _doc_cache_key(
+                raw,
+                "lesson",
+                f"{_glossary_cache_extra(data)}|layout={engine_mode}:{min_font_px}:{int(bool(run_stage2))}",
+            )
+            cached = _doc_cache_get(cache_key)
+            if cached:
+                try:
+                    self.translationProgress.emit(json.dumps({
+                        "state": "translating",
+                        "text": "Already translated earlier — loaded instantly from memory.",
+                        "pct": 100,
+                        "progress": 100,
+                    }, ensure_ascii=False))
+                except Exception:
+                    pass
+                try:
+                    from pypdf import PdfReader
+                    pages = len(PdfReader(BytesIO(cached)).pages)
+                except Exception:
+                    pages = 0
+                return json.dumps({
+                    "ok": True,
+                    "translatedBuffer": base64.b64encode(cached).decode("ascii"),
+                    "translatedPages": pages,
+                    "message": "Translation loaded from memory (cached).",
+                    "layoutEngine": engine_mode,
+                    "qa": _doc_cache_get_qa(cache_key),
+                    "qaPages": [],
+                    "cached": True,
+                })
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sd_web_lesson_"))
+            try:
+                stem = safe_folder_name(Path(str(data.get("originalFileName") or "lesson")).stem) or "lesson"
+                src_pdf = tmp_dir / f"{stem}.pdf"
+                out_pdf = tmp_dir / f"SLIDE DICTIONARY - {stem}.pdf"
+                src_pdf.write_bytes(raw)
+
+                progress_state = {"pct": 0}
+
+                def progress(msg):
+                    try:
+                        progress_state["pct"] = _web_translation_progress_pct(msg, progress_state["pct"])
+                        pct = progress_state["pct"]
+                        self.translationProgress.emit(json.dumps({
+                            "state": "translating",
+                            "text": str(msg),
+                            "pct": pct,
+                            "progress": pct,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+
+                mode, beam = _engine_translation_options()
+                res = _pt.process_document(
+                    src=str(src_pdf), out=str(out_pdf), progress=progress, test=False,
+                    beam=beam, cpu_mode=mode,
+                    layout_engine=engine_mode,
+                    min_font_px=min_font_px,
+                    run_stage2=run_stage2,
+                    target_lang=str(data.get("targetLang") or data.get("target_lang") or "bn"),
+                    use_ocr=bool(_pt.find_tesseract()),
+                )
+                output = (res or {}).get("output")
+                if not output or not Path(output).exists():
+                    raise RuntimeError("Translation produced no output.")
+                out_path = Path(output)
+                out_bytes = out_path.read_bytes()
+                _doc_cache_put(cache_key, out_bytes)
+                qa_record = None
+                qa_path = (res or {}).get("qa_json")
+                if qa_path and Path(qa_path).exists():
+                    try:
+                        qa_record = json.loads(Path(qa_path).read_text(encoding="utf-8"))
+                    except Exception:
+                        qa_record = None
+                _doc_cache_put_qa(cache_key, qa_record)
+                try:
+                    from pypdf import PdfReader
+                    pages = len(PdfReader(str(out_path)).pages)
+                except Exception:
+                    pages = 0
+                return json.dumps({
+                    "ok": True,
+                    "translatedBuffer": base64.b64encode(out_bytes).decode("ascii"),
+                    "translatedPages": pages,
+                    "message": "Translation finished.",
+                    "layoutEngine": (res or {}).get("layout_engine"),
+                    "qa": qa_record,
+                    "qaPages": (res or {}).get("qa_pages") or [],
+                })
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        def run():
+            try:
+                return work()
+            except Exception as exc:
+                logging.exception("web UI lesson translation failed")
+                return json.dumps({"ok": False, "message": str(exc)})
+
+        worker = BackgroundTask(run, self.window)
+        self._web_ui_workers.append(worker)
+        worker.finished_result.connect(lambda result_json, rid=request_id: self._emit_web_ui_result(self.translationLessonReady, rid, result_json))
+        worker.failed_result.connect(lambda err, rid=request_id: self._emit_web_ui_result(self.translationLessonReady, rid, json.dumps({"ok": False, "message": str(err)})))
+        worker.finished_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.failed_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.start()
+
+    @Slot(str, str)
+    def startConvertPresentation(self, request_id, payload):
+        """Convert an imported .ppt or .pptx file to PDF via LibreOffice/office_tools (async, base64 in/out)."""
+        try:
+            data = json.loads(payload or "{}")
+        except Exception as exc:
+            self._emit_web_ui_result(
+                self.presentationConverted,
+                request_id,
+                json.dumps({"ok": False, "message": f"Bad request: {exc}"}),
+            )
+            return
+
+        def work():
+            import tempfile
+            file_name = str(data.get("fileName") or "presentation.pptx")
+            ext = Path(file_name).suffix.lower()
+            if ext not in (".ppt", ".pptx"):
+                return json.dumps({"ok": False, "message": f"Unsupported presentation format: {ext or 'unknown'}"})
+            raw = base64.b64decode(data.get("fileBuffer") or "")
+            if not raw:
+                return json.dumps({"ok": False, "message": "Presentation file is empty."})
+
+            try:
+                import office_tools as _ot
+            except Exception:
+                from translation_engine import office_tools as _ot
+
+            tmp_dir = Path(tempfile.mkdtemp(prefix="sd_ppt_import_"))
+            try:
+                safe_stem = Path(file_name).stem or "presentation"
+                src_path = tmp_dir / f"{safe_stem}{ext}"
+                src_path.write_bytes(raw)
+
+                def report(msg):
+                    try:
+                        self.translationProgress.emit(json.dumps({
+                            "state": "converting",
+                            "text": str(msg),
+                            "pct": 50,
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
+
+                report(f"Converting {file_name} to PDF...")
+                pdf_path = _ot.convert_presentation_to_pdf(src_path, out_dir=tmp_dir, progress=report)
+                pdf_bytes = pdf_path.read_bytes()
+                page_count = 1
+                try:
+                    from pypdf import PdfReader
+                    page_count = max(1, len(PdfReader(BytesIO(pdf_bytes)).pages))
+                except Exception:
+                    pass
+                return json.dumps({
+                    "ok": True,
+                    "pdfBuffer": base64.b64encode(pdf_bytes).decode("ascii"),
+                    "fileName": f"{safe_stem}.pdf",
+                    "pageCount": page_count,
+                    "message": f"Converted {file_name} ({page_count} slides).",
+                })
+            finally:
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+
+        def run():
+            try:
+                return work()
+            except Exception as exc:
+                logging.exception("web UI presentation conversion failed")
+                return json.dumps({"ok": False, "message": str(exc)})
+
+        worker = BackgroundTask(run, self.window)
+        self._web_ui_workers.append(worker)
+        worker.finished_result.connect(lambda result_json, rid=request_id: self._emit_web_ui_result(self.presentationConverted, rid, result_json))
+        worker.failed_result.connect(lambda err, rid=request_id: self._emit_web_ui_result(self.presentationConverted, rid, json.dumps({"ok": False, "message": str(err)})))
+        worker.finished_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.failed_result.connect(lambda _v, w=worker: self._web_ui_workers.remove(w) if w in self._web_ui_workers else None)
+        worker.start()
 
     @Slot(str, result=str)
     def scheduleCooldownFinishedNotification(self, end_ms):
@@ -1228,7 +1812,7 @@ $null = $window.ShowDialog()
         except Exception as e: self.integrationError.emit(f"Could not start lesson monitoring: {e}")
     @Slot(str)
     def translateLessonBuiltin(self, payload):
-        """Translate using the integrated PPTBuddy Offline Suite engine."""
+        """Translate using the integrated Slide Dictionary engine."""
         try:
             data = json.loads(payload) if payload else {}
         except Exception as e:
@@ -1241,7 +1825,7 @@ $null = $window.ShowDialog()
             self.integrationError.emit(f"Could not start lesson monitoring: {e}")
             return
 
-        if not SLIDEDICTION_TRANSLATE_AVAILABLE or _pt is None:
+        if not SLIDEDICTIONARY_TRANSLATE_AVAILABLE or _pt is None:
             self.integrationError.emit("Built-in translation engine is not available in this build.")
             return
 
@@ -1279,31 +1863,58 @@ $null = $window.ShowDialog()
             self.translationProgress.emit(json.dumps(payload_out, ensure_ascii=False))
 
         def run_translation():
+            progress_state = {"pct": 0}
+
             def progress(msg):
                 text = str(msg).strip()
-                m = re.search(r"(\d+)\s*/\s*(\d+)", text)
-                is_page = bool(re.search(r"page", text, re.IGNORECASE))
-                if m and is_page:
-                    done_n, total_n = int(m.group(1)), int(m.group(2))
-                    emit_progress(done_n, total_n, "translating", {"text": text})
-                elif m:
-                    # Non-page counts (chunks/blocks) can confuse users; show message only.
-                    emit_progress(0, 0, "translating", {"text": text, "pct": 0, "progress": 0})
-                else:
-                    emit_progress(0, 0, "translating", {"text": text, "pct": 0, "progress": 0})
+                progress_state["pct"] = _web_translation_progress_pct(text, progress_state["pct"])
+                pct = progress_state["pct"]
+                emit_progress(0, 1, "translating", {"text": text, "pct": pct, "progress": pct})
 
-            emit_progress(0, 1, "translating", {"text": "Starting translation..."})
+            emit_progress(0, 1, "translating", {"text": "Starting translation...", "pct": 1, "progress": 1})
             out_name = f"SLIDE DICTIONARY - {Path(src).stem}.pdf"
             out_path = out_dir / out_name
+            mode, beam = _engine_translation_options()
+            engine_mode, min_font_px, run_stage2 = _layout_engine_settings(data)
+            try:
+                cache_key = _doc_cache_key(
+                    Path(src).read_bytes(),
+                    "lesson",
+                    f"{_glossary_cache_extra(data)}|layout={engine_mode}:{min_font_px}:{int(bool(run_stage2))}",
+                )
+            except Exception:
+                cache_key = ""
+            if cache_key:
+                cached = _doc_cache_get(cache_key)
+                if cached:
+                    out_path.write_bytes(cached)
+                    emit_progress(1, 1, "translating", {
+                        "text": "Already translated earlier — loaded instantly from memory.",
+                        "pct": 100,
+                        "progress": 100,
+                    })
+                    return str(out_path)
             res = _pt.process_document(
                 src=src,
                 out=str(out_path),
                 progress=progress,
                 test=False,
+                beam=beam,
+                cpu_mode=mode,
+                layout_engine=engine_mode,
+                min_font_px=min_font_px,
+                run_stage2=run_stage2,
+                target_lang=str(data.get("targetLang") or data.get("target_lang") or "bn"),
+                use_ocr=bool(_pt.find_tesseract()),
             )
             output = (res or {}).get("output")
             if not output or not Path(output).exists():
                 raise RuntimeError("Translation produced no output file.")
+            if cache_key:
+                try:
+                    _doc_cache_put(cache_key, Path(output).read_bytes())
+                except Exception:
+                    pass
             return str(output)
 
         def on_done(out_path):
@@ -2054,6 +2665,7 @@ class MainWindow(QMainWindow):
         self.stack=QStackedWidget(self); self.stack.addWidget(self.view); self.setCentralWidget(self.stack)
         self.reader_panel=None
         if not HTML_FILE.exists(): QMessageBox.critical(self,"Slide Dictionary",f"Missing interface file:\n{HTML_FILE}"); raise FileNotFoundError(HTML_FILE)
+        self.view.loadFinished.connect(self._focus_web_view)
         self.view.load(QUrl.fromLocalFile(str(HTML_FILE)))
         self.watch_timer=QTimer(self); self.watch_timer.timeout.connect(self.scan_downloads); self.watch_timer.start(500)
         EXT_SEEN_FLAG = APPDATA / "classroom_extension_seen.flag"
@@ -2095,6 +2707,32 @@ class MainWindow(QMainWindow):
         self.current_voice_message = None
         self.current_voice_repeat = False
         self.paused_voice_for_focus = None
+
+    def _focus_web_view(self, ok=True):
+        """Give keyboard focus to the page (and the name box) right after load."""
+        if not ok:
+            return
+        try:
+            self.activateWindow()
+            self.raise_()
+            self.view.setFocus(Qt.FocusReason.OtherFocusReason)
+        except Exception:
+            pass
+        focus_js = (
+            "(function(){try{window.focus();var a=document.activeElement;"
+            "if(!a||['INPUT','TEXTAREA','SELECT'].indexOf(a.tagName)<0){"
+            "var el=document.querySelector('input[autofocus],input[type=text],textarea');"
+            "if(el){el.focus({preventScroll:true});if(el.select&&el.tagName==='INPUT'&&!el.value)el.select();}}"
+            "}catch(e){}})();"
+        )
+        def _refocus():
+            try:
+                self.view.setFocus(Qt.FocusReason.OtherFocusReason)
+                self.view.page().runJavaScript(focus_js)
+            except Exception:
+                pass
+        QTimer.singleShot(120, _refocus)
+        QTimer.singleShot(500, _refocus)
 
     def _preload_translation_engine(self):
         # Translation mechanism removed.
@@ -2492,7 +3130,7 @@ class MainWindow(QMainWindow):
         panel.deleteLater()
 
     def _retranslate_single_page(self, page_index, original_path, translated_path, panel):
-        if not SLIDEDICTION_TRANSLATE_AVAILABLE or _pt is None:
+        if not SLIDEDICTIONARY_TRANSLATE_AVAILABLE or _pt is None:
             raise RuntimeError("Translation engine is not available.")
         if not original_path or not Path(original_path).exists():
             raise RuntimeError("Original PDF not found.")
@@ -2505,34 +3143,55 @@ class MainWindow(QMainWindow):
             orig_reader = PdfReader(original_path)
             if page_index < 0 or page_index >= len(orig_reader.pages):
                 raise RuntimeError("Selected page is outside the original PDF range.")
-            # Extract one original page to temp PDF
+            # Extract one original page to memory/temp PDF
+            page_writer = PdfWriter()
+            page_writer.add_page(orig_reader.pages[page_index])
+            page_io = BytesIO()
+            page_writer.write(page_io)
+            page_bytes = page_io.getvalue()
+
             tmp_dir = Path(translated_path).parent / "_tmp_retranslate"
             tmp_dir.mkdir(parents=True, exist_ok=True)
             src_page_pdf = tmp_dir / f"page_{page_index+1}_src.pdf"
             out_page_pdf = tmp_dir / f"page_{page_index+1}_translated.pdf"
-            w = PdfWriter()
-            w.add_page(orig_reader.pages[page_index])
-            with open(src_page_pdf, "wb") as f:
-                w.write(f)
+            src_page_pdf.write_bytes(page_bytes)
 
-            def progress(msg):
-                text = str(msg).strip()
-                try:
-                    self.bridge.translationProgress.emit(json.dumps({
-                        "lessonId": "", "courseId": "", "state": "translating",
-                        "pct": 0, "progress": 0, "done": 0, "total": 0,
-                        "text": f"Re-translating page {page_index+1}: {text}"
-                    }, ensure_ascii=False))
-                except Exception:
-                    pass
+            cache_key = _doc_cache_key(page_bytes, "page", "")
+            cached = _doc_cache_get(cache_key)
+            if cached:
+                new_reader = PdfReader(BytesIO(cached))
+                if len(new_reader.pages) < 1:
+                    raise RuntimeError("Re-translated page output is empty.")
+            else:
+                def progress(msg):
+                    text = str(msg).strip()
+                    try:
+                        self.bridge.translationProgress.emit(json.dumps({
+                            "lessonId": "", "courseId": "", "state": "translating",
+                            "pct": 0, "progress": 0, "done": 0, "total": 0,
+                            "text": f"Re-translating page {page_index+1}: {text}"
+                        }, ensure_ascii=False))
+                    except Exception:
+                        pass
 
-            res = _pt.process_document(src=str(src_page_pdf), out=str(out_page_pdf), progress=progress, test=False)
-            output = (res or {}).get("output")
-            if not output or not Path(output).exists():
-                raise RuntimeError("Re-translation produced no output.")
-            new_reader = PdfReader(str(output))
-            if len(new_reader.pages) < 1:
-                raise RuntimeError("Re-translated page output is empty.")
+                mode, beam = _engine_translation_options()
+                engine_mode, min_font_px, run_stage2 = _layout_engine_settings()
+                res = _pt.process_document(
+                    src=str(src_page_pdf), out=str(out_page_pdf), progress=progress, test=False,
+                    beam=beam, cpu_mode=mode,
+                    layout_engine=engine_mode,
+                    min_font_px=min_font_px,
+                    run_stage2=run_stage2,
+                    use_ocr=bool(_pt.find_tesseract()),
+                )
+                output = (res or {}).get("output")
+                if not output or not Path(output).exists():
+                    raise RuntimeError("Re-translation produced no output.")
+                out_bytes = Path(output).read_bytes()
+                _doc_cache_put(cache_key, out_bytes)
+                new_reader = PdfReader(BytesIO(out_bytes))
+                if len(new_reader.pages) < 1:
+                    raise RuntimeError("Re-translated page output is empty.")
 
             trans_reader = PdfReader(translated_path)
             trans_pages = list(trans_reader.pages)
@@ -2744,7 +3403,7 @@ class MainWindow(QMainWindow):
         self.guided_voice_waiting_for_focus = False
         self.paused_voice_for_focus = None
 
-    def _snapshot_slidediction_downloads(self):
+    def _snapshot_slidedictionary_downloads(self):
         """Snapshot all existing Downloads files, not just Slide Dictionary-named files.
 
         Claude may sanitize or rename the artifact filename. The reliable
@@ -2770,7 +3429,7 @@ class MainWindow(QMainWindow):
         # Any NEW Slide Dictionary-named PDF appearing at least two seconds after this
         # point is eligible, even if the user sends the prompt manually or
         # ignores the guided Ctrl+V sequence.
-        self.download_baseline = self._snapshot_slidediction_downloads()
+        self.download_baseline = self._snapshot_slidedictionary_downloads()
         self.lesson_selected_at = float(data.get("selectedAt") or time.time())
         self.download_armed = True
         self.prompt_sent_at = 0.0
@@ -3010,16 +3669,14 @@ class MainWindow(QMainWindow):
                     print("Claude automatic download click failed:", exc)
 
     @staticmethod
-    def is_slidediction_download(path: Path) -> bool:
-        """Accept Slide Dictionary-prefixed PDFs, including legacy prefix variants."""
+    def is_slidedictionary_download(path: Path) -> bool:
+        """Accept Slide Dictionary-prefixed PDFs."""
         if path.suffix.lower() != ".pdf":
             return False
         stem = path.stem.strip()
         upper = stem.upper()
         prefixes = (
             "SLIDE DICTIONARY -", "SLIDE DICTIONARY_", "SLIDE DICTIONARY ", "SLIDE DICTIONARY:", "SLIDE DICTIONARY",
-            "SLIDE DICTION -", "SLIDE DICTION_", "SLIDE DICTION ", "SLIDE DICTION:", "SLIDE DICTION",
-            "PPTBUDDY -", "PPTBUDDY_", "PPTBUDDY ", "PPTBUDDY:", "PPTBUDDY",
         )
         return any(upper.startswith(prefix) for prefix in prefixes)
 
@@ -3038,7 +3695,7 @@ class MainWindow(QMainWindow):
                 return
             now = time.monotonic()
             for p in DOWNLOADS.iterdir():
-                if not p.is_file() or not self.is_slidediction_download(p):
+                if not p.is_file() or not self.is_slidedictionary_download(p):
                     continue
                 try:
                     st = p.stat()
@@ -3230,7 +3887,22 @@ def main():
     # Let Qt establish its required COM apartment before importing UI Automation.
     app=QApplication(sys.argv); app.setApplicationName(APP_NAME); app.setOrganizationName(APP_NAME)
     try:
-        if sys.platform.startswith("win"): ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Slide Dictionary.App")
+        import pdf_layout_engine as _layout_engine
+        if not _layout_engine.layout_engine_ready():
+            _layout_engine.init_layout_engine()
+
+        def _warm_layout():
+            try:
+                _layout_engine.warm_up_layout_engine()
+            except Exception:
+                pass
+
+        import threading as _threading
+        _threading.Thread(target=_warm_layout, name="sd-layout-warmup", daemon=True).start()
+    except Exception as _layout_exc:
+        print(f"PDF layout engine unavailable; PyMuPDF fallback will be used: {_layout_exc}")
+    try:
+        if sys.platform.startswith("win"): ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("SlideDictionary.DesktopApp")
     except Exception: pass
     try:
         for _icon_name in ("logo.ico", "logo256.png", "logo-master-1024.png"):

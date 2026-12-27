@@ -1,10 +1,10 @@
-# Slide Diction for Google Classroom — Privacy Policy
+# Slide Dictionary for Google Classroom — Privacy Policy
 
 **Last updated:** December 15, 2026
 
 ## 1. Overview
 
-Slide Diction for Google Classroom is a browser extension designed to work with the Slide Diction desktop application. It helps users download and organize course materials from Google Classroom.
+Slide Dictionary for Google Classroom is a browser extension designed to work with the Slide Dictionary desktop application. It helps users download and organize course materials from Google Classroom.
 
 We respect your privacy. The extension does not collect, sell, rent, or transmit your personal data to the developer. It does not send your Google Classroom course information or downloaded files to the developer's servers or other third-party servers for analytics, advertising, or tracking.
 
@@ -14,7 +14,7 @@ The extension accesses information only when necessary to provide its features a
 
 When you accept the in-popup notice and use the extension on Google Classroom, it may access the following information:
 
-- **Course metadata:** Course names, section names, and available teacher names and profile photos. This information is used to identify courses and organize them in your local Slide Diction desktop application.
+- **Course metadata:** Course names, section names, and available teacher names and profile photos. This information is used to identify courses and organize them in your local Slide Dictionary desktop application.
 - **Attachment details:** File names, topic names, and download links for files displayed in Google Classroom. These details are used to identify and download the files you select.
 - **Download information:** File identifiers and related download status information are used to recognize previously downloaded files and display their download status.
 - **Local extension settings:** Consent status, desktop application pairing information, browser Downloads folder information, and other settings needed for the extension to function.
@@ -29,7 +29,7 @@ The extension communicates with Google Classroom, Google Drive, and related Goog
 
 These requests are made to Google's services using your browser's existing Google account session and applicable access permissions.
 
-### Communication with the Slide Diction desktop application
+### Communication with the Slide Dictionary desktop application
 
 When the desktop application is connected, the browser extension communicates with it locally through Chrome Native Messaging.
 
@@ -39,7 +39,7 @@ Course information and supported file data are transferred directly between the 
 
 The extension uses browser storage (`chrome.storage.local`) to save information required for its operation, including consent status, pairing information, learned Downloads folder information, and downloaded file identifiers.
 
-Downloaded files are saved locally or transferred to the Slide Diction desktop application, depending on the available connection and download workflow.
+Downloaded files are saved locally or transferred to the Slide Dictionary desktop application, depending on the available connection and download workflow.
 
 ### Data sharing
 
@@ -55,7 +55,7 @@ The extension requests the following permissions:
 |---|---|
 | `downloads` | Download selected Google Classroom files and monitor browser download activity. |
 | `storage` | Store consent information, pairing settings, download folder information, and downloaded file identifiers locally. |
-| `nativeMessaging` | Communicate with the Slide Diction desktop application installed on the user's computer. |
+| `nativeMessaging` | Communicate with the Slide Dictionary desktop application installed on the user's computer. |
 | `host_permissions` | Access Google Classroom, Google Drive, Google Docs, Google user-content services, and Google profile image services to retrieve course information, display download controls, download selected attachments, and retrieve available teacher profile photos. |
 
 The extension uses these permissions to provide its stated functionality.
@@ -64,18 +64,18 @@ The extension uses these permissions to provide its stated functionality.
 
 - Users must accept the in-popup notice before using the extension's main functionality.
 - Users initiate downloads by selecting the available **Download** or **Download all** controls.
-- Users can connect the extension to the Slide Diction desktop application when they choose to use its desktop integration.
+- Users can connect the extension to the Slide Dictionary desktop application when they choose to use its desktop integration.
 - Users can use **Restart Extension** in the extension popup to reset the saved pairing information, browser folder information, pending course information, and downloaded-file history maintained by the extension.
-- Uninstalling the extension removes its browser-managed extension storage. However, files already downloaded to the computer or information already transferred to the Slide Diction desktop application are not automatically deleted by uninstalling the extension.
-- Users can manage or delete downloaded files and desktop application data separately through their computer and the Slide Diction desktop application.
+- Uninstalling the extension removes its browser-managed extension storage. However, files already downloaded to the computer or information already transferred to the Slide Dictionary desktop application are not automatically deleted by uninstalling the extension.
+- Users can manage or delete downloaded files and desktop application data separately through their computer and the Slide Dictionary desktop application.
 
 ## 6. Contact
 
 For questions, support requests, or privacy-related concerns, please open an issue through our GitHub repository:
 
-**GitHub Issues:** https://github.com/shaikmimshoad/Slide-Diction/issues
+**GitHub Issues:** https://github.com/shaikmimshoad/slidedictionary/issues
 
-**Project Repository:** https://github.com/shaikmimshoad/Slide-Diction
+**Project Repository:** https://github.com/shaikmimshoad/slidedictionary
 
 ## 7. Changes to This Privacy Policy
 

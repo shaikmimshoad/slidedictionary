@@ -227,7 +227,7 @@ export async function exportSideBySidePdf(options: ExportSideBySideOptions): Pro
   // Load Slide Dictionary logo PNG
   let logoImg: Awaited<ReturnType<typeof outDoc.embedPng>> | null = null;
   try {
-    const res = await fetch('./assets/aistudio/logo256_f2317dc6.png');
+    const res = await fetch('./assets/logo256.png');
     if (res.ok) {
       const logoBytes = new Uint8Array(await res.arrayBuffer());
       logoImg = await outDoc.embedPng(logoBytes);

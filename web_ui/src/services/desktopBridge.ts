@@ -94,7 +94,23 @@ export interface TranslationProgress {
   total?: number;
 }
 
+export interface ConvertPresentationRequest {
+  fileName: string;
+  fileBuffer: ArrayBuffer;
+}
+
+export interface ConvertPresentationResult {
+  ok: boolean;
+  pdfBuffer?: ArrayBuffer;
+  fileName?: string;
+  pageCount?: number;
+  message: string;
+}
+
 export interface SlideDictDesktopBridge {
+  convertPresentation?: (
+    req: ConvertPresentationRequest
+  ) => Promise<ConvertPresentationResult> | ConvertPresentationResult;
   syncLanguages?: (sourceLang: string, targetLang: string) => void;
   prewarmTranslation?: () => boolean | void;
   translatePage?: (
@@ -196,5 +212,36 @@ export async function translateLessonOffline(
   return {
     ok: false,
     message: 'Offline translation engine is not connected yet.',
+  };
+}
+
+
+/**
+ * Converts a .ppt or .pptx presentation file to PDF via the connected bridge
+ * (LibreOffice on Windows desktop, or browser PPTX renderer in Preview Testing).
+ */
+export async function convertPresentationToPdf(
+  req: ConvertPresentationRequest,
+  onProgress?: (progress: TranslationProgress) => void
+): Promise<ConvertPresentationResult> {
+  const fn = window.slideDictBridge?.convertPresentation;
+  if (typeof fn === 'function') {
+    const unsubscribe = onProgress
+      ? window.slideDictBridge?.onTranslationProgress?.(onProgress)
+      : undefined;
+    try {
+      return await fn(req);
+    } finally {
+      try {
+        unsubscribe?.();
+      } catch {
+        // ignore listener cleanup errors
+      }
+    }
+  }
+  return {
+    ok: false,
+    message:
+      'PowerPoint (.ppt/.pptx) conversion requires the desktop app bridge (LibreOffice Portable).',
   };
 }

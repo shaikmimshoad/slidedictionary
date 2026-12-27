@@ -1,0 +1,91 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r translation_engine/requirements.txt
+          pip install pyinstaller
+
+      - name: Bundle Tesseract OCR (if available via Chocolatey)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          choco install tesseract --no-progress -y
+          $tessSrc = "C:\Program Files\Tesseract-OCR"
+          if (Test-Path "$tessSrc\tesseract.exe") {
+            New-Item -ItemType Directory -Force -Path "tools\tesseract" | Out-Null
+            Copy-Item -Path "$tessSrc\*" -Destination "tools\tesseract" -Recurse -Force
+            Write-Host "Bundled Tesseract OCR into tools\tesseract"
+          }
+
+      - name: Download & bundle offline Bengali model (if configured in models_config.json)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $cfg = Get-Content "models_config.json" -Raw | ConvertFrom-Json
+          $url = [string]$cfg.bn_model_release_zip_url
+          if ($url -and $url.StartsWith("https://")) {
+            Write-Host "Downloading Bengali model from $url"
+            Invoke-WebRequest -Uri $url -OutFile "model_bn.zip" -UseBasicParsing
+            New-Item -ItemType Directory -Force -Path "model_bn" | Out-Null
+            Expand-Archive -Path "model_bn.zip" -DestinationPath "model_bn_tmp" -Force
+            $bin = Get-ChildItem -Path "model_bn_tmp" -Filter "model.bin" -Recurse | Select-Object -First 1
+            if ($bin) {
+              Copy-Item -Path "$($bin.DirectoryName)\*" -Destination "model_bn" -Recurse -Force
+              Write-Host "Bundled offline Bengali model into model_bn\"
+            }
+            Remove-Item -Recurse -Force "model_bn_tmp", "model_bn.zip"
+          } else {
+            Write-Host "No bn_model_release_zip_url set — users can download model on first run."
+          }
+
+      - name: Build SlideDictionary.exe with PyInstaller
+        run: python -m PyInstaller --noconfirm --clean SlideDictionary.spec
+
+      - name: Read app version from version.json
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Get-Content "version.json" -Raw | ConvertFrom-Json).version
+          if (-not $v) { $v = "2.0.0" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build single installer SlideDictionary-Setup.exe with Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --no-progress -y
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" installer.iss
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SlideDictionary-Windows-Installer
+          path: dist/SlideDictionary-Setup.exe
+
+      - name: Attach SlideDictionary-Setup.exe to GitHub Release (on v* tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/SlideDictionary-Setup.exe

@@ -1101,8 +1101,8 @@ function finishOnboarding(lang){if(lang){localStorage.setItem('targetLanguage', 
 function startApp(){initGlobalCooldown();syncLanguages();document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$('app').classList.add('visible');let lang=localStorage.getItem('userLanguage')||'English',name=localStorage.getItem('userName')||'User';$('welcome').textContent=(lang==='Bangla'?'হ্যালো, ':'Hello, ')+name+'!';if(lang==='Bangla'){const set=(id,v)=>{const el=$(id);if(el)el.textContent=v};set('coursesHeading','আপনার কোর্সগুলো');set('lessonsHeading','আপনার লেসনগুলো');set('noCourses','আপনার কোর্সগুলো এখানে দেখা যাবে।');set('noLessons','এখনও কোনো লেসন নেই। একটি লেসন ইম্পোর্ট করুন।');set('importFileBtn','ফাইল ইম্পোর্ট');set('importBtn','লেসন ইম্পোর্ট')}try{courses=JSON.parse(localStorage.getItem('userCourses')||'[]');if(!Array.isArray(courses))courses=[]}catch{courses=[]}courses.forEach(c=>{if(!c.id)c.id=crypto.randomUUID();if(!Array.isArray(c.lessons))c.lessons=[];const _badFac=/^(?:loading(?:\.{3}|…)?|fetching(?:\.{3}|…)?|\.{2,})$/i;if(c.faculty&&_badFac.test(String(c.faculty).trim()))c.faculty='Google Classroom';c.lessons=c.lessons.filter(l=>!!l.translatedPath||l.source==='classroom'||l.source==='manual')});try{pendingLessons=JSON.parse(localStorage.getItem('pendingLessons')||'{}')||{}}catch{pendingLessons={}}renderCourses();renderStats()}
 function save(){localStorage.setItem('userCourses',JSON.stringify(courses));localStorage.setItem('pendingLessons',JSON.stringify(pendingLessons))}function show(id){$(id).classList.add('show')}function hide(id){$(id).classList.remove('show')}function notify(t){$('toast').textContent=t;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',3000)}
 const COOLDOWN_MS=5*60*60*1000;
-const COOLDOWN_END_KEY='pptbuddyClaudeCooldownEnd';
-const COOLDOWN_DISMISSED_KEY='pptbuddyClaudeCooldownDismissedEnd';
+const COOLDOWN_END_KEY='slideDictionaryCooldownEnd';
+const COOLDOWN_DISMISSED_KEY='slideDictionaryCooldownDismissedEnd';
 let cooldownTicker=null;
 function cooldownEnd(){return Number(localStorage.getItem(COOLDOWN_END_KEY)||0)}
 function cooldownActive(){return cooldownEnd()>Date.now()}
@@ -1119,10 +1119,10 @@ function scheduleExternalCooldownNotice(end){
   if(!bridge || !bridge.scheduleCooldownFinishedNotification)return;
   bridge.scheduleCooldownFinishedNotification(String(end),function(result){
     if(result==='Scheduled'){
-      localStorage.setItem('pptbuddyExternalNoticeScheduled',String(end));
+      localStorage.setItem('slideDictionaryExternalNoticeScheduled',String(end));
       console.info('Slide Dictionary desktop notification scheduled.');
     }else{
-      localStorage.removeItem('pptbuddyExternalNoticeScheduled');
+      localStorage.removeItem('slideDictionaryExternalNoticeScheduled');
       console.error('Slide Dictionary desktop notification could not be scheduled:',result);
       notify('Windows could not schedule the outside-app notification. Check the Slide Dictionary log in AppData\\Roaming\\Slide Dictionary\\logs.');
     }
@@ -1151,7 +1151,7 @@ function updateCooldownUI(){
   // including to upgrade their plan or use a different account.
 }
 function initGlobalCooldown(){
-  const end=cooldownEnd();if(end>Date.now() && localStorage.getItem('pptbuddyExternalNoticeScheduled')!==String(end)){scheduleExternalCooldownNotice(end);}
+  const end=cooldownEnd();if(end>Date.now() && localStorage.getItem('slideDictionaryExternalNoticeScheduled')!==String(end)){scheduleExternalCooldownNotice(end);}
   if(cooldownTicker)clearInterval(cooldownTicker);
   updateCooldownUI();
   cooldownTicker=setInterval(updateCooldownUI,1000);

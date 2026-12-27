@@ -131,7 +131,7 @@ export function OnboardingFlow({ initialProfile, onComplete }: OnboardingFlowPro
         className="w-full max-w-[820px] flex flex-col items-center text-center"
       >
         <img
-          src="./assets/aistudio/logo256_f2317dc6.png"
+          src="./assets/logo256.png"
           alt="Slide Dictionary"
           className="w-16 h-16 rounded-[18px] shadow-[0_6px_0_rgba(0,0,0,0.3)] mb-6"
         />

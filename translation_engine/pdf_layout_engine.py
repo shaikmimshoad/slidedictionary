@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Slide Dictionary Contributors
+# See LICENSE and THIRD_PARTY_NOTICES.md for full attribution and license terms.
 """Offline PDF text layout, fitting, and quality-check engine.
 
 The page text layer is composed and measured by QtWebEngine (Chromium's
@@ -78,6 +81,7 @@ class LayoutBlock:
     is_caption: bool = False
     bg_rgb: tuple[float, float, float] | None = None
     fg_hex: str | None = None
+    is_title: bool = False
     source_text: str = ""
 
     def __post_init__(self) -> None:
@@ -241,8 +245,8 @@ window.__fitResult = null;
       var min = b.minPx;
       var m = measure(el);
       var guard = 0;
-      while ((!fits(el)) && px > min && guard < 120) {
-        px = Math.max(min, px - Math.max(0.5, px * 0.05));
+      while ((!fits(el)) && px > min && guard < 220) {
+        px = Math.max(min, px - Math.max(0.25, px * 0.045));
         el.style.fontSize = px + 'px';
         m = measure(el);
         guard++;
@@ -314,7 +318,13 @@ def build_html(
         x0, y0, x1, y1 = b.rect
         base_px = max(1.0, float(b.size_pt) * CSS_PER_PT)
         base_px = min(base_px, 400.0)
-        min_px = min(float(min_font_px), base_px)
+        if b.is_ocr:
+            min_px = min(3.5, base_px)
+        elif b.is_caption:
+            min_px = min(5.5, float(min_font_px), base_px)
+        else:
+            # Allow long Bengali sentences to shrink cleanly until 100% visible with no clipping
+            min_px = min(5.5, float(min_font_px), base_px)
         stack = _font_stack(b.text or b.source_text, b.bold)
         direction = "rtl" if _ARABIC_RE.search(b.text or b.source_text) else "ltr"
         background = _rgba(b.bg_rgb) if (b.is_ocr and b.bg_rgb is not None) else "transparent"
@@ -323,12 +333,19 @@ def build_html(
         align = b.align
         if direction == "rtl" and align == "left":
             align = "right"
+        is_title = bool(getattr(b, "is_title", False))
+        justify = "center" if align == "center" else ("flex-end" if align == "right" else "flex-start")
+        extra_css = (
+            f"display:flex;align-items:center;justify-content:{justify};overflow-wrap:break-word;padding:1px 2px;"
+            if (b.is_ocr or is_title)
+            else "overflow-wrap:break-word;"
+        )
         style = (
             f"left:{_px(x0):.3f}px;top:{_px(y0):.3f}px;"
             f"width:{_px(x1 - x0):.3f}px;height:{_px(y1 - y0):.3f}px;"
             f"font-family:'{stack}';font-size:{base_px:.3f}px;font-weight:{weight};"
-            f"line-height:1.08;color:{_norm_color(b.color)};text-align:{align};"
-            f"direction:{direction};background:{background};"
+            f"line-height:{'1.22' if (b.is_ocr or b.is_caption) else '1.16'};color:{_norm_color(b.color)};text-align:{align};"
+            f"direction:{direction};background:{background};{extra_css}"
         )
         safe_id = b.block_id.replace("'", "")
         items.append(
@@ -337,11 +354,11 @@ def build_html(
         data_blocks.append({"id": b.block_id, "basePx": base_px, "minPx": min_px})
     data_json = json.dumps(data_blocks, ensure_ascii=False).replace("</", "<\\/")
     page_css = (
-        f"@font-face{_font_faces_css(fonts_dir)}"
+        f"{_font_faces_css(fonts_dir)}"
         f"html,body{{margin:0;padding:0;width:{page_w:.3f}px;height:{page_h:.3f}px;overflow:hidden;background:transparent;}}"
         f"#stage{{position:relative;width:{page_w:.3f}px;height:{page_h:.3f}px;overflow:hidden;}}"
         f".blk{{position:absolute;box-sizing:border-box;overflow:hidden;white-space:normal;"
-        f"word-break:normal;overflow-wrap:normal;text-wrap:normal;}}"
+        f"word-break:normal;overflow-wrap:break-word;text-wrap:normal;}}"
     )
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
@@ -665,6 +682,7 @@ def compose_page(
     blocks: Sequence[LayoutBlock],
     *,
     redaction_padding_pt: float = 1.0,
+    shadow_rects: Sequence[tuple[float, float, float, float]] | None = None,
 ) -> bytes:
     import pymupdf as fz
 
@@ -695,6 +713,19 @@ def compose_page(
             images=fz.PDF_REDACT_IMAGE_NONE,
             graphics=fz.PDF_REDACT_LINE_ART_NONE,
         )
+    # Remove tiny raster text-shadow overlays behind translated banner titles (never touches slide backgrounds)
+    if shadow_rects:
+        removed_any = False
+        for sx0, sy0, sx1, sy1 in shadow_rects:
+            sr = fz.Rect(sx0, sy0, sx1, sy1)
+            if sr.width > 0 and sr.height > 0:
+                page.add_redact_annot(sr, fill=False)
+                removed_any = True
+        if removed_any:
+            page.apply_redactions(
+                images=fz.PDF_REDACT_IMAGE_REMOVE,
+                graphics=fz.PDF_REDACT_LINE_ART_NONE,
+            )
     txt = fz.open(stream=text_layer_bytes, filetype="pdf")
     if txt.page_count != 1:
         txt.close()
@@ -993,6 +1024,7 @@ def translate_page_with_layout(
     fonts_dir: Path | str = FONT_DIR,
     timeout_ms: int = 90000,
     engine_name: str = ENGINE_VERSION,
+    shadow_rects: Sequence[tuple[float, float, float, float]] | None = None,
 ) -> tuple[bytes, dict[str, Any]]:
     if not blocks:
         raise LayoutEngineUnavailable("No text blocks to lay out.")
@@ -1009,7 +1041,7 @@ def translate_page_with_layout(
             fonts_dir=fonts_dir,
             timeout_ms=timeout_ms,
         )
-        final = compose_page(source_page_bytes, result.pdf_bytes, blocks)
+        final = compose_page(source_page_bytes, result.pdf_bytes, blocks, shadow_rects=shadow_rects)
         qa = analyze_page(
             source_page_bytes,
             final,

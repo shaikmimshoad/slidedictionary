@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { formatTranslationStatus } from '../utils/translationStatus';
 import {
   BookOpenCheck,
   Check,
@@ -727,21 +728,37 @@ export function ImportPdfModal({
                                 : 'Translated copy added'
                               : 'Original only'}
                           </div>
-                          {isTranslating && (
-                            <div className="mt-2">
-                              <div className="h-2 rounded-full bg-[#2b3e48] overflow-hidden mb-1.5">
-                                <div
-                                  className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
-                                  style={{
-                                    width: `${Math.max(0, Math.min(100, item.progressPct ?? 0))}%`,
-                                  }}
-                                />
+                          {isTranslating && (() => {
+                            const status = formatTranslationStatus(item.progressText, item.progressPct);
+                            const displayPct = Math.round(Math.max(0, Math.min(100, item.progressPct ?? 0)));
+                            return (
+                              <div className="mt-2">
+                                <div className="h-2 rounded-full bg-[#2b3e48] overflow-hidden mb-1.5">
+                                  <div
+                                    className="h-full rounded-full bg-[var(--accent)] sd-progress-stripes transition-[width] duration-300"
+                                    style={{
+                                      width: `${Math.max(8, Math.min(100, item.progressPct ?? 0))}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-[11px] font-bold leading-[1.4]">
+                                  <span className="inline-flex items-center gap-1 text-[var(--accent2)] min-w-0 truncate">
+                                    <Loader2 size={11} strokeWidth={2.8} className="animate-spin shrink-0" />
+                                    <span>{status.label}</span>
+                                    <span className="sd-dots" aria-hidden="true">
+                                      <span /><span /><span />
+                                    </span>
+                                    <span className="text-[var(--muted)] truncate">
+                                      · {status.pageInfo ? `${status.pageInfo} · ` : ''}{status.detail}
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 text-[var(--accent2)] tabular-nums">
+                                    {displayPct > 0 ? `${displayPct}%` : ''}
+                                  </span>
+                                </div>
                               </div>
-                              <p className="m-0 text-[11px] font-bold text-[var(--muted)] leading-[1.4] break-words">
-                                {item.progressText || 'Translating...'}
-                              </p>
-                            </div>
-                          )}
+                            );
+                          })()}
                           {item.status === 'error' && item.error && (
                             <p className="m-0 mt-1.5 text-[11px] font-bold text-[#ff7777] leading-[1.4] break-words">
                               {item.error}

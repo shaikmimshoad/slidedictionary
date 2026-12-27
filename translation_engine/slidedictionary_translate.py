@@ -1,4 +1,7 @@
-"""PPTBuddy অফলাইন অনুবাদক (Upgraded with Smart Image + Under-Image Caption Detection & PPT/PPTX support)
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Slide Dictionary Contributors
+# See LICENSE and THIRD_PARTY_NOTICES.md for full attribution and license terms.
+"""Slide Dictionary অফলাইন অনুবাদক (Upgraded with Smart Image + Under-Image Caption Detection & PPT/PPTX support)
 
 Supports:
   - PDF (English) -> PDF (Bengali), layout preserved
@@ -10,11 +13,11 @@ Supports:
   - Instant --detect-only mode to test image + caption detection without downloading the AI model
 
 Usage:
-  python pptbuddy_translate.py                           (opens file picker)
-  python pptbuddy_translate.py file.pdf --detect-only    (instant offline image/caption report)
-  python pptbuddy_translate.py file.pdf --test           (layout test with sample Bengali text)
-  python pptbuddy_translate.py deck.ppt --fast           (converts via LibreOffice + translates)
-  python pptbuddy_translate.py deck.pptx --ocr           (also OCR text baked inside diagrams)
+  python slidedictionary_translate.py                           (opens file picker)
+  python slidedictionary_translate.py file.pdf --detect-only    (instant offline image/caption report)
+  python slidedictionary_translate.py file.pdf --test           (layout test with sample Bengali text)
+  python slidedictionary_translate.py deck.ppt --fast           (converts via LibreOffice + translates)
+  python slidedictionary_translate.py deck.pptx --ocr           (also OCR text baked inside diagrams)
 """
 
 from __future__ import annotations
@@ -47,14 +50,15 @@ from office_tools import (
     ocr_image_lines_tsv,
 )
 
-HOME = Path.home() / ".pptbuddy"
+HOME = Path.home() / ".slidedictionary"
 APP_DIR = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+BASE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
 MODEL = "manasdutta04/indictrans2-en-indic-dist-200M-ct2"  # MIT
 BENGALI_MODEL = "shhossain/opus-mt-en-to-bn"  # Apache-2.0, Bengali-only (converted to CTranslate2)
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-%s.ttf"  # OFL
 
 # Bump when the translation model, preprocessing or cached payload format changes.
-TRANSLATION_MEMORY_VERSION = "bn-opus-v2"
+TRANSLATION_MEMORY_VERSION = "bn-opus-v3-ocr"
 
 _MEMORY_DB_LOCK = threading.Lock()
 _TRANSLATION_RUN_LOCK = threading.RLock()
@@ -62,16 +66,31 @@ _TRANSLATOR_REGISTRY_LOCK = threading.Lock()
 _TRANSLATORS: dict[tuple[str, str], "Translator"] = {}
 
 CREDITS = """
-PPTBuddy translator - ব্যবহৃত ওপেন-সোর্স অংশ ও কৃতিত্ব
-- অনুবাদ মডেল: IndicTrans2 (AI4Bharat, IIT Madras), MIT লাইসেন্স।
-  Gala et al., "IndicTrans2: Towards High-Quality and Accessible Machine Translation Models
-  for all 22 Scheduled Indian Languages", TMLR 2023.
-  CTranslate2 int8 রূপান্তর: manasdutta04/indictrans2-en-indic-dist-200M-ct2 (Hugging Face), MIT।
-- ইঞ্জিন: CTranslate2 (OpenNMT), SentencePiece (Google), sacremoses, huggingface_hub।
-- PDF: PyMuPDF (Artifex Software), AGPL-3.0 / কমার্শিয়াল দ্বৈত লাইসেন্স।
-- বাংলা ফন্ট: Hind Siliguri (Indian Type Foundry), SIL Open Font License 1.1।
-- PowerPoint (optional): LibreOffice Portable (MPL-2.0) / python-pptx (MIT)।
-- OCR (optional): Tesseract OCR (Apache-2.0)।
+Slide Dictionary — Open-Source Credits & Licenses
+License: GNU AGPL-3.0-or-later (allows commercial use, open-source sharing & ads)
+Full notices: see LICENSE and THIRD_PARTY_NOTICES.md
+
+Translation Models & AI Engines:
+- IndicTrans2 (AI4Bharat, IIT Madras) — MIT License
+  Gala et al., "IndicTrans2: Towards High-Quality and Accessible Machine
+  Translation Models for all 22 Scheduled Indian Languages", TMLR 2023.
+- CTranslate2 int8 IndicTrans2 (manasdutta04/indictrans2-en-indic-dist-200M-ct2) — MIT
+- shhossain/opus-mt-en-to-bn (Bengali-only model) — Apache-2.0
+- CTranslate2 (OpenNMT) — MIT License
+- Transformers (Hugging Face) — Apache-2.0
+- SentencePiece (Google LLC) — Apache-2.0
+- huggingface_hub (Hugging Face, Inc.) — Apache-2.0
+
+Desktop UI, PDF, Fonts, Slides & OCR:
+- PyMuPDF / MuPDF (Artifex Software, Inc.) — AGPL-3.0 (or commercial dual license)
+  Keep full source code open under AGPL-3.0 OR purchase a commercial license.
+- PySide6 / Qt (The Qt Company) — LGPL-3.0 (dynamically linked)
+- Hind Siliguri & Noto Fonts — SIL Open Font License 1.1 (OFL-1.1)
+- LibreOffice Portable (optional, The Document Foundation) — MPL-2.0
+- Tesseract OCR / pytesseract (optional) — Apache-2.0
+- python-pptx (MIT), pypdf (BSD-3), pypdfium2 (Apache-2.0/BSD-3), Pillow (HPND)
+- numpy (BSD-3), opencv-python-headless (Apache-2.0), fonttools (MIT), lxml (BSD-3)
+- gTTS (MIT), pygame (LGPL-2.1), PyInstaller (GPL-2.0+ w/ Bootloader Exception)
 """
 
 DEFAULT_GLOSSARY = """computer network,কম্পিউটার নেটওয়ার্ক
@@ -183,10 +202,14 @@ def _ensure_std_streams() -> None:
 
 
 def fonts(progress: Callable[[str], None] = print) -> Path:
-    """Prefer bundled local ./fonts/ first for 100% offline use, then ~/.pptbuddy/fonts/."""
-    local_dir = APP_DIR / "fonts"
-    if (local_dir / "HindSiliguri-Regular.ttf").is_file() and (local_dir / "HindSiliguri-Bold.ttf").is_file():
-        return local_dir
+    """Prefer bundled local ./fonts/ first for 100% offline use, then ~/.slidedictionary/fonts/."""
+    for local_dir in (
+        APP_DIR / "fonts",
+        BASE_DIR / "fonts",
+        BASE_DIR / "translation_engine" / "fonts",
+    ):
+        if (local_dir / "HindSiliguri-Regular.ttf").is_file() and (local_dir / "HindSiliguri-Bold.ttf").is_file():
+            return local_dir
 
     d = HOME / "fonts"
     d.mkdir(parents=True, exist_ok=True)
@@ -211,6 +234,81 @@ def skip(t: str) -> bool:
     return bool(re.search(r"[=∑∫√≤≥⊕∧∨¬→^]", s)) and len(words) < 4
 
 
+def _has_repetition_loop(text: str) -> bool:
+    """Detect runaway MT decoding loops like 'জাতীয় ব্যবস্থা' repeated 4+ times."""
+    words = (text or "").split()
+    if len(words) < 6:
+        return False
+    # Any single word or 2-4 word phrase repeated consecutively 3+ times
+    for n in (1, 2, 3, 4):
+        if len(words) < n * 3:
+            continue
+        for i in range(len(words) - n * 3 + 1):
+            chunk = words[i : i + n]
+            if words[i + n : i + 2 * n] == chunk and words[i + 2 * n : i + 3 * n] == chunk:
+                return True
+    # Any 2-word bigram accounting for > 40% of a long sentence (>= 14 words)
+    if len(words) >= 14:
+        from collections import Counter
+        bigrams = [tuple(words[i : i + 2]) for i in range(len(words) - 1)]
+        top_count = Counter(bigrams).most_common(1)[0][1]
+        if top_count >= 5 and (top_count * 2) / len(words) >= 0.40:
+            return True
+    return False
+
+
+def _dedup_repetition(text: str) -> str:
+    """Collapse consecutive repeated 1-6 word n-grams emitted by MarianMT / IndicTrans2."""
+    s = re.sub(r"\s+", " ", (text or "")).strip()
+    if not s:
+        return s
+    # Clean immediate parenthetical repeats
+    s = re.sub(r"(\([^()]{2,80}\))\s*\1+", r"\1", s)
+    words = s.split()
+    if len(words) < 4:
+        return s
+    changed = True
+    passes = 0
+    while changed and passes < 4:
+        changed = False
+        passes += 1
+        out: list[str] = []
+        i = 0
+        while i < len(words):
+            collapsed = False
+            for n in range(min(6, (len(words) - i) // 2), 0, -1):
+                chunk = words[i : i + n]
+                j = i + n
+                reps = 1
+                while j + n <= len(words) and words[j : j + n] == chunk:
+                    j += n
+                    reps += 1
+                if reps >= 3 or (n >= 2 and reps >= 2):
+                    out.extend(chunk)
+                    i = j
+                    changed = True
+                    collapsed = True
+                    break
+            if not collapsed:
+                out.append(words[i])
+                i += 1
+        words = out
+    # If output still has a severe runaway bigram loop, truncate before the 3rd repeat
+    if len(words) >= 14:
+        seen: dict[tuple[str, str], int] = {}
+        trimmed: list[str] = []
+        for idx, w in enumerate(words):
+            if idx >= 1:
+                bg = (words[idx - 1], w)
+                seen[bg] = seen.get(bg, 0) + 1
+                if seen[bg] >= 4:
+                    break
+            trimmed.append(w)
+        if len(trimmed) >= 4:
+            words = trimmed
+    return " ".join(words).strip()
+
+
 def bengali(s: str) -> str:
     # মডেল দেবনাগরীতে লেখে; বাংলা লিপিতে রূপান্তর
     out = "".join(
@@ -221,13 +319,13 @@ def bengali(s: str) -> str:
     out = re.sub(r"\s+([,।?!:;)])", r"\1", out).replace("( ", "(")
     # Clean occasional model repetitions like "(ওয়াইড এরিয়া নেটওয়ার্ক) (ওয়াইড এরিয়া নেটওয়ার্ক)"
     out = re.sub(r"(\([^()]{3,80}\))\s*\1+", r"\1", out)
-    # Clean immediate duplicate Bengali word pairs like "বার্তা বার্তা"
-    out = re.sub(r"(?<![\u0980-\u09FF])([\u0980-\u09FF]{2,})\s+\1(?![\u0980-\u09FF])", r"\1", out)
+    # Clean runaway n-gram repetition loops from MT decoding
+    out = _dedup_repetition(out)
     return out
 
 
 def _find_glossary(src: Path) -> Path | None:
-    for candidate in (src.with_name("glossary.csv"), APP_DIR / "glossary.csv", HOME / "glossary.csv"):
+    for candidate in (src.with_name("glossary.csv"), APP_DIR / "glossary.csv", BASE_DIR / "glossary.csv", BASE_DIR / "translation_engine" / "glossary.csv", HOME / "glossary.csv"):
         if candidate.is_file():
             return candidate
     return None
@@ -237,7 +335,7 @@ def _translation_memory_path() -> Path:
     """Put the reusable sentence memory in the app's cache folder when available.
 
     Reset in the desktop app clears %APPDATA%/Slide Dictionary, so this cache is
-    cleaned together with the user's workspace. CLI runs fall back to ~/.pptbuddy.
+    cleaned together with the user's workspace. CLI runs fall back to ~/.slidedictionary.
     """
     appdata = os.environ.get("APPDATA")
     if appdata:
@@ -275,7 +373,7 @@ def _memory_get_many(keys: list[str]) -> dict[str, str]:
                     for key, value in con.execute(
                         f"SELECT key, value FROM memory WHERE key IN ({placeholders})", chunk
                     ):
-                        if value:
+                        if value and not _has_repetition_loop(value):
                             found[key] = value
             finally:
                 con.close()
@@ -285,7 +383,7 @@ def _memory_get_many(keys: list[str]) -> dict[str, str]:
 
 
 def _memory_put_many(pairs: list[tuple[str, str]]) -> None:
-    clean = [(key, value) for key, value in pairs if key and value]
+    clean = [(key, _dedup_repetition(value)) for key, value in pairs if key and value and not _has_repetition_loop(value)]
     if not clean:
         return
     try:
@@ -401,58 +499,203 @@ class Translator:
         from huggingface_hub import snapshot_download
         from sacremoses import MosesTokenizer
 
-        local_model = APP_DIR / "model"
-        home_model = HOME / "model"
-        local_bn = APP_DIR / "model_bn"
-        home_bn = HOME / "model_bn"
-        bn_path = None
-        if local_bn.is_dir() and (local_bn / "model.bin").is_file():
-            bn_path = str(local_bn)
-        elif home_bn.is_dir() and (home_bn / "model.bin").is_file():
-            bn_path = str(home_bn)
-        if self.model_kind == "bn_opus" and bn_path is None:
-            self.model_kind = "indic"
-        if self.model_kind == "bn_opus":
-            path = bn_path
-            progress("Loading cached Bengali offline model...")
-        elif (local_model / "model.SRC").is_file():
-            path = str(local_model)
-            progress(f"Loading local translation model from {path}...")
-        elif (home_model / "model.SRC").is_file():
-            path = str(home_model)
-            progress("Loading cached IndicTrans2 offline model...")
-        else:
-            progress("Downloading IndicTrans2 offline model (first time only, please wait)...")
+        # Load optional mirror configuration so your own GitHub Release / mirror is used forever.
+        cfg_data = {}
+        for cfg_cand in (APP_DIR / "models_config.json", BASE_DIR / "models_config.json", APP_DIR.parent / "models_config.json"):
+            if cfg_cand.is_file():
+                try:
+                    loaded = json.loads(cfg_cand.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        cfg_data = loaded
+                        break
+                except Exception:
+                    pass
+        offline_only = bool(cfg_data.get("offline_only", False))
+        # Default True: Bengali strictly uses opus-mt-en-to-bn and never falls back to IndicTrans2.
+        disable_indic_for_bn = bool(cfg_data.get("disable_indic_fallback_for_bn", True))
+        bn_release_zip_url = str(cfg_data.get("bn_model_release_zip_url") or "").strip()
+        bn_mirrors = [str(m).strip() for m in (cfg_data.get("bn_model_mirrors") or []) if str(m).strip()]
+        indic_mirrors = [str(m).strip() for m in (cfg_data.get("indic_model_mirrors") or []) if str(m).strip()]
+        if MODEL not in indic_mirrors:
+            indic_mirrors.append(MODEL)
+
+        def _find_local_dir(folder_name: str, marker: str) -> str | None:
+            for cand in (APP_DIR / folder_name, BASE_DIR / folder_name, APP_DIR.parent / folder_name, HOME / folder_name):
+                if cand.is_dir() and (cand / marker).is_file():
+                    return str(cand)
+            return None
+
+        def _download_bn_release_zip(url: str, dest_dir: Path) -> str:
+            import io
+            import urllib.parse
+            import urllib.request
+            import zipfile
+
+            allowed_hosts = {
+                "github.com",
+                "objects.githubusercontent.com",
+                "release-assets.githubusercontent.com",
+                "raw.githubusercontent.com",
+                "codeload.github.com",
+                "huggingface.co",
+                "cdn-lfs.huggingface.co",
+            }
+
+            def _check_url(u: str) -> None:
+                p = urllib.parse.urlparse(u)
+                host = (p.hostname or "").lower()
+                if p.scheme != "https" or host not in allowed_hosts:
+                    raise ValueError(f"Blocked untrusted model URL: {u}")
+
+            _check_url(url)
+            progress("Downloading your mirrored opus-mt-en-to-bn archive (first time only)...")
+
+            class _SafeRedirect(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req_obj, fp, code, msg, headers, newurl):
+                    _check_url(newurl)
+                    return super().redirect_request(req_obj, fp, code, msg, headers, newurl)
+
+            opener = urllib.request.build_opener(_SafeRedirect())
+            req = urllib.request.Request(url, headers={"User-Agent": "SlideDictionary-ModelLoader/1.0"})
+            max_bytes = 600 * 1024 * 1024  # 600 MB ceiling
+            chunks = []
+            total = 0
+            with opener.open(req, timeout=120) as resp:
+                while True:
+                    buf = resp.read(1024 * 1024)
+                    if not buf:
+                        break
+                    total += len(buf)
+                    if total > max_bytes:
+                        raise RuntimeError("Model ZIP exceeded maximum allowed size.")
+                    chunks.append(buf)
+            raw = b"".join(chunks)
+            if not raw.startswith(b"PK\x03\x04"):
+                raise RuntimeError("Downloaded model archive is not a valid ZIP file.")
+
+            stage = Path(tempfile.mkdtemp(prefix="sd_model_bn_"))
+            try:
+                stage_root = stage.resolve()
+                with zipfile.ZipFile(io.BytesIO(raw), "r") as zf:
+                    total_uncomp = 0
+                    for info in zf.infolist():
+                        name = info.filename.replace("\\", "/")
+                        if not name or name.startswith("/") or ".." in name.split("/"):
+                            raise RuntimeError(f"Unsafe path blocked in model archive: {name}")
+                        if ((info.external_attr >> 16) & 0o170000) == 0o120000:
+                            raise RuntimeError(f"Symlink blocked in model archive: {name}")
+                        total_uncomp += info.file_size
+                        if total_uncomp > 1200 * 1024 * 1024:
+                            raise RuntimeError("Model archive exceeded uncompressed size ceiling.")
+                        target = (stage_root / name).resolve()
+                        if target != stage_root and not str(target).startswith(str(stage_root) + os.sep):
+                            raise RuntimeError(f"Path traversal blocked in model archive: {name}")
+                        if info.is_dir() or name.endswith("/"):
+                            target.mkdir(parents=True, exist_ok=True)
+                        else:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(info, "r") as src_f, open(target, "wb") as dst_f:
+                                shutil.copyfileobj(src_f, dst_f)
+
+                # Support either flat archive (model.bin at root) or model_bn/ wrapper folder
+                src_dir = stage_root / "model_bn" if (stage_root / "model_bn" / "model.bin").is_file() else stage_root
+                if not (src_dir / "model.bin").is_file():
+                    raise RuntimeError("Model ZIP does not contain model.bin.")
+                if dest_dir.exists():
+                    shutil.rmtree(dest_dir)
+                shutil.copytree(src_dir, dest_dir)
+                return str(dest_dir)
+            finally:
+                shutil.rmtree(stage, ignore_errors=True)
+
+        def _download_from_mirrors(mirrors: list[str], dest_dir: Path, label: str, marker: str) -> str:
             os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
-            path = snapshot_download(MODEL, local_dir=str(home_model))
-            progress("Model download complete. Initializing translator...")
+            last_err = None
+            for repo_id in mirrors:
+                try:
+                    progress(f"Downloading {label} from {repo_id} (first time only)...")
+                    downloaded = snapshot_download(repo_id, local_dir=str(dest_dir))
+                    if (Path(downloaded) / marker).is_file():
+                        progress("Model download complete. Initializing translator...")
+                        return str(downloaded)
+                except Exception as exc:
+                    last_err = exc
+                    progress(f"Mirror {repo_id} unavailable ({exc}); trying next...")
+            raise RuntimeError(
+                f"Could not download {label} from any mirror ({mirrors}). "
+                f"Place the offline model folder at {dest_dir} or configure models_config.json. "
+                f"Last error: {last_err}"
+            )
 
         cool_note = " to keep laptop cool" if self.cpu_profile["mode"] == "cool" else ""
         progress(
             f"CPU mode: {self.cpu_profile['mode'].title()} "
             f"({self.cpu_profile['intra_threads']} thread(s){cool_note})"
         )
+
+        # Bengali strictly uses opus-mt-en-to-bn (model_bn/) — never IndicTrans2 when disable_indic_fallback_for_bn is True.
+        bn_loaded = False
         if self.model_kind == "bn_opus":
+            bn_path = _find_local_dir("model_bn", "model.bin")
+            if bn_path is None and not offline_only:
+                if bn_release_zip_url:
+                    try:
+                        bn_path = _download_bn_release_zip(bn_release_zip_url, HOME / "model_bn")
+                    except Exception as exc:
+                        progress(f"Release ZIP download failed ({exc})...")
+                if bn_path is None and bn_mirrors:
+                    try:
+                        bn_path = _download_from_mirrors(bn_mirrors, HOME / "model_bn", "Bengali opus-mt-en-to-bn model", "model.bin")
+                    except Exception as exc:
+                        progress(f"Bengali mirror download failed ({exc})...")
+            if bn_path is not None:
+                try:
+                    progress(f"Loading Bengali opus-mt-en-to-bn model from {bn_path}...")
+                    self.model = ctranslate2.Translator(
+                        bn_path,
+                        device="cpu",
+                        compute_type="int8",
+                        intra_threads=int(self.cpu_profile["intra_threads"]),
+                        inter_threads=1,
+                    )
+                    self.src = spm.SentencePieceProcessor(model_file=f"{bn_path}/source.spm")
+                    self.tgt = spm.SentencePieceProcessor(model_file=f"{bn_path}/target.spm")
+                    self.tok = None
+                    bn_loaded = True
+                except Exception as exc:
+                    if disable_indic_for_bn:
+                        raise RuntimeError(
+                            f"Your local opus-mt-en-to-bn model at {bn_path} could not be loaded ({exc}). "
+                            "Re-run backup_bn_model.bat or replace model_bn/ from your saved model_bn.zip."
+                        ) from exc
+                    progress(f"Cached Bengali model failed to load ({exc}); falling back to IndicTrans2...")
+            elif disable_indic_for_bn:
+                raise RuntimeError(
+                    "Bengali model (opus-mt-en-to-bn) not found locally (IndicTrans2 fallback is disabled). "
+                    "Run backup_bn_model.bat ONCE to save a permanent copy into model_bn/ (and create model_bn.zip "
+                    "for your own GitHub Release), or paste your release URL into models_config.json -> bn_model_release_zip_url."
+                )
+
+        if not bn_loaded:
+            self.model_kind = "indic"
+            indic_path = _find_local_dir("model", "model.SRC")
+            if indic_path is not None:
+                progress(f"Loading offline IndicTrans2 model from {indic_path}...")
+            elif offline_only:
+                raise RuntimeError(
+                    f"Offline-only mode is enabled, but no translation model was found in {HOME / 'model'}."
+                )
+            else:
+                indic_path = _download_from_mirrors(indic_mirrors, HOME / "model", "IndicTrans2 offline model", "model.SRC")
             self.model = ctranslate2.Translator(
-                path,
+                indic_path,
                 device="cpu",
                 compute_type="int8",
                 intra_threads=int(self.cpu_profile["intra_threads"]),
                 inter_threads=1,
             )
-            self.src = spm.SentencePieceProcessor(model_file=f"{path}/source.spm")
-            self.tgt = spm.SentencePieceProcessor(model_file=f"{path}/target.spm")
-            self.tok = None
-        else:
-            self.model = ctranslate2.Translator(
-                path,
-                device="cpu",
-                compute_type="int8",
-                intra_threads=int(self.cpu_profile["intra_threads"]),
-                inter_threads=1,
-            )
-            self.src = spm.SentencePieceProcessor(model_file=f"{path}/model.SRC")
-            self.tgt = spm.SentencePieceProcessor(model_file=f"{path}/model.TGT")
+            self.src = spm.SentencePieceProcessor(model_file=f"{indic_path}/model.SRC")
+            self.tgt = spm.SentencePieceProcessor(model_file=f"{indic_path}/model.TGT")
             self.tok = MosesTokenizer(lang="en")
 
     def _mt(
@@ -480,14 +723,28 @@ class Translator:
         out = [""] * total
         for start in range(0, total, chunk_size):
             end = min(start + chunk_size, total)
-            sub_res = self.model.translate_batch(
-                batch[start:end],
-                beam_size=beam,
-                max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
-                batch_type="tokens",
-                max_decoding_length=200,
-                repetition_penalty=1.05,
-            )
+            chunk_toks = batch[start:end]
+            max_src = max((len(t) for t in chunk_toks), default=16)
+            dyn_max = min(180, max(24, int(max_src * 2.8) + 18))
+            try:
+                sub_res = self.model.translate_batch(
+                    chunk_toks,
+                    beam_size=max(1, beam),
+                    max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
+                    batch_type="tokens",
+                    max_decoding_length=dyn_max,
+                    repetition_penalty=1.22,
+                    no_repeat_ngram_size=3,
+                )
+            except TypeError:
+                sub_res = self.model.translate_batch(
+                    chunk_toks,
+                    beam_size=max(1, beam),
+                    max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
+                    batch_type="tokens",
+                    max_decoding_length=dyn_max,
+                    repetition_penalty=1.22,
+                )
             for idx_in_chunk, r in enumerate(sub_res):
                 orig_idx = order[start + idx_in_chunk]
                 out[orig_idx] = bengali(self.tgt.decode(r.hypotheses[0]))
@@ -517,20 +774,34 @@ class Translator:
         out = [""] * total
         for start in range(0, total, chunk_size):
             end = min(start + chunk_size, total)
-            sub_res = self.model.translate_batch(
-                batch[start:end],
-                beam_size=beam,
-                max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
-                batch_type="tokens",
-                max_decoding_length=200,
-                repetition_penalty=1.05,
-            )
+            chunk_toks = batch[start:end]
+            max_src = max((len(t) for t in chunk_toks), default=16)
+            dyn_max = min(180, max(24, int(max_src * 2.8) + 18))
+            try:
+                sub_res = self.model.translate_batch(
+                    chunk_toks,
+                    beam_size=max(1, beam),
+                    max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
+                    batch_type="tokens",
+                    max_decoding_length=dyn_max,
+                    repetition_penalty=1.22,
+                    no_repeat_ngram_size=3,
+                )
+            except TypeError:
+                sub_res = self.model.translate_batch(
+                    chunk_toks,
+                    beam_size=max(1, beam),
+                    max_batch_size=900 if self.cpu_profile["mode"] == "cool" else 1500,
+                    batch_type="tokens",
+                    max_decoding_length=dyn_max,
+                    repetition_penalty=1.22,
+                )
             for idx_in_chunk, r in enumerate(sub_res):
                 orig_idx = order[start + idx_in_chunk]
                 hyp = r.hypotheses[0]
                 if hyp and hyp[-1] == "</s>":
                     hyp = hyp[:-1]
-                out[orig_idx] = self.tgt.decode(hyp)
+                out[orig_idx] = _dedup_repetition(self.tgt.decode(hyp))
             if progress and total > chunk_size and (end == total or end % max(chunk_size, 12) < chunk_size):
                 progress(f"Translated {end}/{total} sentences...")
             if pause_sec > 0 and end < total:
@@ -638,7 +909,7 @@ def _resolve_glossary_key(glossary: str | Path = "") -> str:
 
 def _default_glossary_path() -> str:
     """The same default glossary _find_glossary() picks for downloaded files."""
-    for candidate in (APP_DIR / "glossary.csv", HOME / "glossary.csv"):
+    for candidate in (APP_DIR / "glossary.csv", BASE_DIR / "glossary.csv", BASE_DIR / "translation_engine" / "glossary.csv", HOME / "glossary.csv"):
         if candidate.is_file():
             return str(candidate.resolve())
     return ""
@@ -737,6 +1008,15 @@ def paragraphs(page: fz.Page, caption_rects: list[tuple[DetectedImage, fz.Rect]]
                 or cap is not None
                 or (
                     not BULLET.match(text)
+                    and not re.match(r"^(?:Ex\.?|e\.g\.?|Example)\s", text, re.I)
+                    and not re.match(r"^(?:Ex\.?|e\.g\.?|Example)\s", g["text"], re.I)
+                    and not (
+                        abs(r.x0 - g["rect"].x0) < s["size"] * 1.2
+                        and len(text.split()) <= 4
+                        and not g["text"].rstrip().endswith((",", ";"))
+                        and len(g["text"].split()) <= 6
+                        and not re.search(r"[.?!:]$", g["text"].strip())
+                    )
                     and abs(s["size"] - g["size"]) < 1.5
                     and last is not None
                     and -s["size"] * 0.5 < r.y0 - last.y1 < s["size"] * 0.6
@@ -975,18 +1255,26 @@ def _should_translate_ocr_label(text: str) -> bool:
 def _sample_label_colors(
     pix: fz.Pixmap, x0: int, y0: int, x1: int, y1: int
 ) -> tuple[tuple[float, float, float], str]:
-    """Sample local background RGB from the box border and contrasting text hex color."""
-    w, h = pix.width, pix.height
+    """Sample local background RGB from the box border (clamped safely) and contrasting text hex color."""
+    w, h = max(1, pix.width), max(1, pix.height)
+    ix0, iy0 = max(0, min(w - 1, int(x0))), max(0, min(h - 1, int(y0)))
+    ix1, iy1 = max(ix0 + 1, min(w, int(x1))), max(iy0 + 1, min(h, int(y1)))
     ring: list[tuple[int, int, int]] = []
-    pad = 3
-    for x in range(max(0, x0 - pad), min(w, x1 + pad + 1), max(1, (x1 - x0 + 2 * pad) // 10)):
-        for y in (max(0, y0 - pad), min(h - 1, y1 + pad)):
-            px = pix.pixel(x, y)
+    pad = 1  # Tight 1px ring stays inside colored ovals instead of grabbing white slide pixels
+    sx = max(1, (ix1 - ix0 + 2 * pad) // 12)
+    sy = max(1, (iy1 - iy0) // 8)
+    for x in range(max(0, ix0 - pad), min(w, ix1 + pad), sx):
+        for y in (max(0, iy0 - pad), min(h - 1, iy1 + pad)):
+            px = pix.pixel(min(w - 1, max(0, x)), min(h - 1, max(0, y)))
             ring.append((int(px[0]), int(px[1]), int(px[2])))
-    for y in range(max(0, y0), min(h, y1 + 1), max(1, (y1 - y0) // 6)):
-        for x in (max(0, x0 - pad), min(w - 1, x1 + pad)):
-            px = pix.pixel(x, y)
+    for y in range(iy0, min(h, iy1), sy):
+        for x in (max(0, ix0 - pad), min(w - 1, ix1 + pad)):
+            px = pix.pixel(min(w - 1, max(0, x)), min(h - 1, max(0, y)))
             ring.append((int(px[0]), int(px[1]), int(px[2])))
+    # Also sample interior corners inside the label box for saturated oval/button fills
+    for cx, cy in ((ix0, iy0), (min(w - 1, ix1 - 1), iy0), (ix0, min(h - 1, iy1 - 1)), (min(w - 1, ix1 - 1), min(h - 1, iy1 - 1))):
+        px = pix.pixel(cx, cy)
+        ring.append((int(px[0]), int(px[1]), int(px[2])))
 
     if ring:
         rs = sorted(c[0] for c in ring)
@@ -1004,8 +1292,8 @@ def _sample_label_colors(
     fg = (15, 23, 42) if bg_lum >= 140 else (255, 255, 255)
     step_x = max(1, (x1 - x0) // 12)
     step_y = max(1, (y1 - y0) // 6)
-    for x in range(max(0, x0), min(w, x1), step_x):
-        for y in range(max(0, y0), min(h, y1), step_y):
+    for x in range(ix0, min(w, ix1), step_x):
+        for y in range(iy0, min(h, iy1), step_y):
             px = pix.pixel(x, y)
             r, g, b = int(px[0]), int(px[1]), int(px[2])
             lum = 0.299 * r + 0.587 * g + 0.114 * b
@@ -1022,6 +1310,99 @@ def _sample_label_colors(
         fg_hex = "#%02x%02x%02x" % fg
 
     return (bg_r / 255.0, bg_g / 255.0, bg_b / 255.0), fg_hex
+
+
+def _detect_ocr_caption_below_image(
+    page: fz.Page,
+    img: DetectedImage,
+    other_images: list[DetectedImage],
+    tess: Path,
+    scale: float,
+    omp_threads: int,
+) -> dict | None:
+    """Fallback OCR scan strictly underneath an image (for rasterized/curve captions)."""
+    pr = page.rect
+    img_r = fz.Rect(img.bbox_pt)
+    if img_r.width < 36 or img_r.height < 24:
+        return None
+    next_img_top = pr.y1 - 2.0
+    for other in other_images:
+        if other.id == img.id or other.coverage < 0.015:
+            continue
+        o_r = fz.Rect(other.bbox_pt)
+        if o_r.y0 < img_r.y1 - 4.0:
+            continue
+        if min(img_r.x1, o_r.x1) - max(img_r.x0, o_r.x0) > 18.0:
+            next_img_top = min(next_img_top, o_r.y0 - 2.0)
+    pad_x = min(56.0, max(18.0, img_r.width * 0.18))
+    strip = fz.Rect(
+        max(pr.x0, img_r.x0 - pad_x),
+        max(pr.y0, img_r.y1 + 1.0),
+        min(pr.x1, img_r.x1 + pad_x),
+        min(next_img_top, img_r.y1 + max(48.0, img_r.height * 0.24)),
+    )
+    if strip.width < 28 or strip.height < 14:
+        return None
+    pix = page.get_pixmap(clip=strip, matrix=fz.Matrix(scale, scale), alpha=False)
+    raw = ocr_image_lines_tsv(
+        pix.tobytes("png"), tesseract_path=str(tess), min_conf=50.0, omp_threads=omp_threads
+    )
+    if not raw:
+        return None
+    cands = []
+    for lbl in raw:
+        t = lbl["text"].strip()
+        px0, py0, px1, py1 = lbl["bbox_px"]
+        gy0, gy1 = strip.y0 + py0 / scale, strip.y0 + py1 / scale
+        norm_y = (gy0 - pr.y0) / max(1.0, pr.height)
+        is_explicit_cap = bool(re.match(r"^(?:fig(?:ure)?|table|diagram|chart|image|চিত্র)\b", t, re.I))
+        if norm_y >= 0.855 and not is_explicit_cap:
+            continue
+        if norm_y >= 0.80 and LONE_PAGE_NUM_RE.match(t):
+            continue
+        if not _should_translate_ocr_label(t):
+            continue
+        cands.append({"text": t, "px": (px0, py0, px1, py1), "pt": (strip.x0 + px0 / scale, gy0, strip.x0 + px1 / scale, gy1), "h_pt": max(4.0, gy1 - gy0), "conf": lbl["conf"]})
+    if not cands:
+        return None
+    cands.sort(key=lambda c: (c["pt"][1], c["pt"][0]))
+    first = cands[0]
+    if first["pt"][1] - img_r.y1 > max(40.0, img_r.height * 0.18):
+        return None
+    selected = [first]
+    prev_y1 = first["pt"][3]
+    for c in cands[1:]:
+        if len(selected) >= 4 or (c["pt"][1] - prev_y1) > max(12.0, first["h_pt"] * 1.35):
+            break
+        selected.append(c)
+        prev_y1 = max(prev_y1, c["pt"][3])
+    full_text = re.sub(r"\s+", " ", " ".join(c["text"] for c in selected)).strip()
+    if not full_text:
+        return None
+    bx0 = min(c["pt"][0] for c in selected)
+    by0 = min(c["pt"][1] for c in selected)
+    bx1 = max(c["pt"][2] for c in selected)
+    by1 = max(c["pt"][3] for c in selected)
+    bg_rgb, fg_hex = _sample_label_colors(
+        pix,
+        min(c["px"][0] for c in selected),
+        min(c["px"][1] for c in selected),
+        max(c["px"][2] for c in selected),
+        max(c["px"][3] for c in selected),
+    )
+    pw, ph = max(1.0, float(pr.width)), max(1.0, float(pr.height))
+    return {
+        "img_id": img.id,
+        "img_bbox_pt": (strip.x0, strip.y0, strip.x1, strip.y1),
+        "text": full_text,
+        "lines": [c["text"] for c in selected],
+        "norm_rect": RectNorm(max(0.0, (bx0 - pr.x0) / pw), max(0.0, (by0 - pr.y0) / ph), max(0.0, (bx1 - bx0) / pw), max(0.0, (by1 - by0) / ph)),
+        "bbox_pt": (bx0, by0, bx1, by1),
+        "bg_rgb": bg_rgb,
+        "fg_hex": fg_hex,
+        "conf": round(sum(c["conf"] for c in selected) / len(selected), 1),
+        "is_caption": True,
+    }
 
 
 def _run_optional_ocr(
@@ -1088,9 +1469,21 @@ def _run_optional_ocr(
                     total_labels += 1
                 if img_texts:
                     ocr_map[img.id] = " | ".join(img_texts)
+                if not img.caption_text:
+                    cap_ocr = _detect_ocr_caption_below_image(
+                        page, img, d.content_images, tess, scale, omp_threads
+                    )
+                    if cap_ocr is not None:
+                        img.caption_text = cap_ocr["text"]
+                        img.caption_lines = cap_ocr["lines"]
+                        img.caption_bbox = cap_ocr["norm_rect"]
+                        img.caption_bbox_pt = cap_ocr["bbox_pt"]
+                        img.caption_source = "ocr"
+                        page_labels.append(cap_ocr)
                 if pause_sec > 0:
                     time.sleep(min(pause_sec, 0.08))
-            except Exception:
+            except Exception as exc:
+                progress(f"OCR warning on page {d.page_number} image {img.id}: {exc}")
                 continue
         if page_labels:
             ocr_labels_by_page[d.page_number] = page_labels
@@ -1138,20 +1531,34 @@ def _layout_blocks_for_page(jobs, ocr_labels, page_number, page):
     blocks = []
     for idx, (grp, new_text, _box) in enumerate(jobs):
         rect = grp["rect"]
-        top_right = (
-            rect.x1 > page.rect.width * 0.9
-            and rect.y1 < page.rect.height * 0.22
-            and rect.x0 > page.rect.width * 0.3
+        pw = max(1.0, float(page.rect.width))
+        ph = max(1.0, float(page.rect.height))
+        is_banner_title = (
+            rect.y1 < ph * 0.24
+            and float(grp["size"]) >= 16.0
+            and not grp.get("is_caption")
         )
-        if grp.get("is_caption"):
+        top_right = (
+            not is_banner_title
+            and rect.x1 > pw * 0.9
+            and rect.y1 < ph * 0.22
+            and rect.x0 > pw * 0.58
+        )
+        if grp.get("is_caption") or is_banner_title:
             align = "center"
         elif top_right:
             align = "right"
         else:
             align = "left"
+        # Use expanded room rect when available for non-banner paragraphs so long Bengali fits nicely
+        blk_rect = (rect.x0, rect.y0, rect.x1, rect.y1)
+        if is_banner_title:
+            blk_rect = (min(rect.x0, pw * 0.10), max(0.0, rect.y0 - 4.0), max(rect.x1, pw * 0.92), min(ph * 0.24, rect.y1 + 4.0))
+        elif _box is not None and not grp.get("is_caption"):
+            blk_rect = (rect.x0, rect.y0, max(rect.x1, _box.x1), max(rect.y1, min(_box.y1, rect.y1 + max(10.0, float(grp["size"]) * 1.4))))
         blocks.append(
             LayoutBlock(
-                rect=(rect.x0, rect.y0, rect.x1, rect.y1),
+                rect=blk_rect,
                 text=new_text,
                 size_pt=float(grp["size"]),
                 color=grp["color"],
@@ -1161,6 +1568,7 @@ def _layout_blocks_for_page(jobs, ocr_labels, page_number, page):
                 block_id=f"p{page_number + 1}-t{idx}",
                 source_text=grp["text"],
                 is_caption=bool(grp.get("is_caption")),
+                is_title=is_banner_title,
             )
         )
     for idx, lbl in enumerate(ocr_labels or []):
@@ -1169,8 +1577,8 @@ def _layout_blocks_for_page(jobs, ocr_labels, page_number, page):
             continue
         lr = fz.Rect(lbl["bbox_pt"])
         ir = fz.Rect(lbl["img_bbox_pt"])
-        pad_x = max(2.0, lr.height * 0.22)
-        pad_y = max(1.5, lr.height * 0.16)
+        pad_x = max(2.5, lr.height * 0.28)
+        pad_y = max(2.0, lr.height * 0.22)
         cover = fz.Rect(
             max(ir.x0 + 1, lr.x0 - pad_x),
             max(ir.y0 + 1, lr.y0 - pad_y),
@@ -1179,7 +1587,9 @@ def _layout_blocks_for_page(jobs, ocr_labels, page_number, page):
         )
         if cover.width < 6 or cover.height < 5:
             continue
-        est_fs = max(5.5, min(14.0, lr.height * 0.88))
+        bn_chars = max(1, len(translated.strip()))
+        fs_by_w = (max(cover.width, lr.width * 1.3) / (bn_chars * 0.56)) * (1.65 if " " in translated.strip() else 1.0)
+        est_fs = max(4.0, min(14.0, lr.height * 0.80, fs_by_w))
         blocks.append(
             LayoutBlock(
                 rect=(cover.x0, cover.y0, cover.x1, cover.y1),
@@ -1233,7 +1643,7 @@ def process_document(
         # Handle PowerPoint input (.ppt / .pptx)
         if ext in (".ppt", ".pptx"):
             if pptx_native and ext == ".pptx" and not detect_only:
-                out_pptx = Path(out) if out else src_path.with_name(f"PPTBUDDY_{src_path.stem}.pptx")
+                out_pptx = Path(out) if out else src_path.with_name(f"SLIDE DICTIONARY - {src_path.stem}.pptx")
                 g_path = _find_glossary(src_path)
                 tr = get_translator(g_path or "", test=test, progress=progress, cpu_mode=cpu_mode, target_lang=target_lang)
                 progress("Translating editable PPTX directly (python-pptx)...")
@@ -1248,7 +1658,7 @@ def process_document(
                     "captions_csv": None,
                 }
 
-            temp_dir = Path(tempfile.mkdtemp(prefix="pptbuddy_ppt_"))
+            temp_dir = Path(tempfile.mkdtemp(prefix="slidedictionary_ppt_"))
             pdf_src = convert_presentation_to_pdf(
                 src_path,
                 out_dir=temp_dir,
@@ -1256,7 +1666,7 @@ def process_document(
                 progress=progress,
             )
 
-        out_pdf = Path(out) if out else src_path.with_name(f"PPTBUDDY_{src_path.stem}.pdf")
+        out_pdf = Path(out) if out else src_path.with_name(f"SLIDE DICTIONARY - {src_path.stem}.pdf")
         out_base = out_pdf.with_suffix("")
 
         original = fz.open(str(pdf_src))
@@ -1278,6 +1688,8 @@ def process_document(
 
         ocr_map: dict[str, str] = {}
         ocr_labels_by_page: dict[int, list[dict]] = {}
+        if not use_ocr:
+            progress("Image OCR skipped: tesseract.exe not found (put Tesseract in tools\\tesseract\\tesseract.exe to translate text inside images).")
         if use_ocr:
             ocr_map, ocr_labels_by_page = _run_optional_ocr(
                 original, detections, tesseract_path, progress, cpu_mode=cpu_mode
@@ -1346,6 +1758,9 @@ def process_document(
                     out_list.append(entry)
             if out_list:
                 translated_image_labels[pnum] = out_list
+        if use_ocr:
+            total_translated_lbls = sum(len(v) for v in translated_image_labels.values())
+            progress(f"Translated {total_translated_lbls} text label(s) inside image(s) across {len(translated_image_labels)} page(s).")
 
         use_layout_engine = False
         engine_name = "pymupdf"
@@ -1388,7 +1803,7 @@ def process_document(
 
                 # Safety fallback: guarantee any detected under-image caption gets translated even if missed by block grouping
                 for img in det.content_images:
-                    if img.caption_text and img.caption_bbox_pt and img.id not in handled_cap_ids:
+                    if img.caption_text and img.caption_bbox_pt and img.caption_source != "ocr" and img.id not in handled_cap_ids:
                         new_cap = translated_captions.get(img.id, tr(img.caption_text))
                         if new_cap != img.caption_text:
                             crect = fz.Rect(img.caption_bbox_pt)
@@ -1415,11 +1830,24 @@ def process_document(
                         )
                         if blocks:
                             src_bytes = _extract_page_bytes(original, n)
+                            shadow_rects = []
+                            for ign in getattr(det, "ignored_images", []) or []:
+                                if not getattr(ign, "is_text_overlay", False):
+                                    continue
+                                ir = fz.Rect(ign.bbox_pt)
+                                # Only remove small raster shadows strictly overlapping translated banner titles
+                                for b in blocks:
+                                    if getattr(b, "is_title", False):
+                                        br = fz.Rect(b.rect)
+                                        if not (ir & br).is_empty and ir.height < page.rect.height * 0.25:
+                                            shadow_rects.append((ir.x0, ir.y0, ir.x1, ir.y1))
+                                            break
                             final_bytes, qa = _layout_engine_module().translate_page_with_layout(
                                 src_bytes,
                                 blocks,
                                 min_font_px=float(min_font_px),
                                 run_stage2=bool(run_stage2),
+                                shadow_rects=shadow_rects or None,
                             )
                             new_doc = fz.open(stream=final_bytes, filetype="pdf")
                             try:
@@ -1469,13 +1897,31 @@ def process_document(
                     images=fz.PDF_REDACT_IMAGE_NONE,
                     graphics=fz.PDF_REDACT_LINE_ART_NONE,
                 )
+                fb_shadows = []
+                for ign in getattr(det, "ignored_images", []) or []:
+                    if not getattr(ign, "is_text_overlay", False):
+                        continue
+                    ir = fz.Rect(ign.bbox_pt)
+                    for grp, _, _ in jobs:
+                        if grp["rect"].y1 < page.rect.height * 0.24 and float(grp["size"]) >= 16.0:
+                            if not (ir & grp["rect"]).is_empty and ir.height < page.rect.height * 0.25:
+                                fb_shadows.append(ir)
+                                break
+                if fb_shadows:
+                    for sr in fb_shadows:
+                        page.add_redact_annot(sr, fill=False)
+                    page.apply_redactions(
+                        images=fz.PDF_REDACT_IMAGE_REMOVE,
+                        graphics=fz.PDF_REDACT_LINE_ART_NONE,
+                    )
 
                 for grp, new_text, box in jobs:
                     body = html.escape((grp["bullet"] + "  " if grp["bullet"] else "") + new_text)
-                    top = grp["rect"].x1 > page.rect.width * 0.9 and grp["rect"].y1 < page.rect.height * 0.22
-                    if grp.get("is_caption"):
+                    is_title = grp["rect"].y1 < page.rect.height * 0.24 and float(grp["size"]) >= 16.0 and not grp.get("is_caption")
+                    top = (not is_title) and grp["rect"].x1 > page.rect.width * 0.9 and grp["rect"].y1 < page.rect.height * 0.22 and grp["rect"].x0 > page.rect.width * 0.58
+                    if grp.get("is_caption") or is_title:
                         align = "center"
-                    elif top and grp["rect"].x0 > page.rect.width * 0.3:
+                    elif top:
                         align = "right"
                     else:
                         align = "left"
@@ -1483,9 +1929,9 @@ def process_document(
                         body = f"<b>{body}</b>"
                     snippet = (
                         f'<p style="font-size:{grp["size"] * 0.85}px;'
-                        f'color:{grp["color"]};text-align:{align}">{body}</p>'
+                        f'line-height:1.18;color:{grp["color"]};text-align:{align}">{body}</p>'
                     )
-                    spare, _ = page.insert_htmlbox(box, snippet, css=css, archive=arch, scale_low=min(min_scale, 0.35))
+                    spare, _ = page.insert_htmlbox(box, snippet, css=css, archive=arch, scale_low=min(min_scale, 0.22))
                     if spare < 0:
                         rest.append(snippet)
 
@@ -1494,8 +1940,8 @@ def process_document(
                     try:
                         img_r = fz.Rect(lbl["img_bbox_pt"])
                         lr = fz.Rect(lbl["bbox_pt"])
-                        pad_x = max(2.0, lr.height * 0.22)
-                        pad_y = max(1.5, lr.height * 0.16)
+                        pad_x = max(2.5, lr.height * 0.28)
+                        pad_y = max(2.0, lr.height * 0.22)
                         cover_rect = fz.Rect(
                             max(img_r.x0 + 1, lr.x0 - pad_x),
                             max(img_r.y0 + 1, lr.y0 - pad_y),
@@ -1515,13 +1961,16 @@ def process_document(
                             min(img_r.x1 - 1, cover_rect.x1 + text_pad),
                             min(img_r.y1 - 1, cover_rect.y1 + max(4.0, lr.height * 0.35)),
                         )
-                        est_fs = max(5.5, min(14.0, lr.height * 0.88))
-                        esc_bn = html.escape(lbl["translated_bn"])
+                        bn_txt = lbl["translated_bn"].strip()
+                        bn_chars = max(1, len(bn_txt))
+                        fs_by_w = (text_rect.width / (bn_chars * 0.56)) * (1.65 if " " in bn_txt else 1.0)
+                        est_fs = max(4.0, min(14.0, lr.height * 0.80, fs_by_w))
+                        esc_bn = html.escape(bn_txt)
                         snippet = (
                             f'<p style="font-size:{est_fs:.1f}px;color:{lbl["fg_hex"]};'
-                            f'font-weight:bold;line-height:1.05;text-align:center;">{esc_bn}</p>'
+                            f'font-weight:bold;line-height:1.24;text-align:center;">{esc_bn}</p>'
                         )
-                        page.insert_htmlbox(text_rect, snippet, css=css, archive=arch, scale_low=0.38)
+                        page.insert_htmlbox(text_rect, snippet, css=css, archive=arch, scale_low=0.18)
                     except Exception:
                         continue
 
@@ -1641,7 +2090,7 @@ def main() -> None:
         return
 
     parser = argparse.ArgumentParser(
-        description="PPTBuddy Offline Translator with Smart Image & Under-Image Caption Detection"
+        description="Slide Dictionary Offline Translator with Smart Image & Under-Image Caption Detection"
     )
     parser.add_argument("input", nargs="?", help="Path to PDF, PPT, or PPTX file")
     parser.add_argument("-o", "--output", help="Optional output file path")

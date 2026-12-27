@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (c) 2026 Slide Dictionary Contributors
+# See LICENSE and THIRD_PARTY_NOTICES.md for full attribution and license terms.
 """Portable LibreOffice and optional Tesseract discovery + subprocess helpers.
 
 Works seamlessly offline on Windows whether run as Python scripts or packaged with PyInstaller.
@@ -23,14 +26,11 @@ CONFIG_FILE = APP_DIR / "tools_config.json"
 
 # Default paths provided by the user for portable tools (checked after local tools/ folder)
 DEFAULT_LIBREOFFICE_HINTS = [
-    r"C:\Users\shoad\Downloads\SlideDiction(4\SlideDiction\tools\LibreOfficePortable\LibreOfficePortable\App\libreoffice\program\soffice.exe",
-    r"C:\Users\shoad\Downloads\SlideDiction(4\SlideDiction\tools\LibreOfficePortable\LibreOfficePortable\LibreOfficePortable.exe",
     r"C:\Program Files\LibreOffice\program\soffice.exe",
     r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
 ]
 
 DEFAULT_TESSERACT_HINTS = [
-    r"C:\Users\shoad\Downloads\SlideDiction(4\SlideDiction\tools\tesseract\tesseract.exe",
     r"C:\Program Files\Tesseract-OCR\tesseract.exe",
     r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
 ]
@@ -78,7 +78,7 @@ def find_libreoffice(explicit_path: str | None = None) -> Path | None:
     candidates: list[str] = []
     if explicit_path:
         candidates.append(explicit_path)
-    env_val = os.environ.get("PPTBUDDY_LIBREOFFICE")
+    env_val = os.environ.get("SLIDEDICTIONARY_LIBREOFFICE")
     if env_val:
         candidates.append(env_val)
     cfg = _load_config()
@@ -112,7 +112,7 @@ def find_tesseract(explicit_path: str | None = None) -> Path | None:
     candidates: list[str] = []
     if explicit_path:
         candidates.append(explicit_path)
-    env_val = os.environ.get("PPTBUDDY_TESSERACT")
+    env_val = os.environ.get("SLIDEDICTIONARY_TESSERACT")
     if env_val:
         candidates.append(env_val)
     cfg = _load_config()
@@ -120,7 +120,15 @@ def find_tesseract(explicit_path: str | None = None) -> Path | None:
         candidates.append(cfg["tesseract_path"])
 
     for root in (APP_DIR, APP_DIR.parent, BASE_DIR):
-        candidates.append(str(root / "tools" / "tesseract" / "tesseract.exe"))
+        candidates.extend([
+            str(root / "tools" / "tesseract" / "tesseract.exe"),
+            str(root / "tools" / "Tesseract-OCR" / "tesseract.exe"),
+            str(root / "tesseract" / "tesseract.exe"),
+            str(root / "Tesseract-OCR" / "tesseract.exe"),
+        ])
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        candidates.append(str(Path(local_app) / "Programs" / "Tesseract-OCR" / "tesseract.exe"))
 
     candidates.extend(DEFAULT_TESSERACT_HINTS)
 
@@ -142,6 +150,84 @@ def _subprocess_kwargs() -> dict:
     return kw
 
 
+
+def find_powerpoint() -> Path | None:
+    """Detect Microsoft PowerPoint on Windows as a fallback .ppt/.pptx converter."""
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+        for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+            try:
+                with winreg.OpenKey(hive, r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\POWERPNT.EXE") as k:
+                    val, _ = winreg.QueryValueEx(k, None)
+                    if val:
+                        p = Path(str(val).strip('"'))
+                        if p.is_file():
+                            return p
+            except OSError:
+                continue
+    except Exception:
+        pass
+    for env_key in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"):
+        base = os.environ.get(env_key)
+        if not base:
+            continue
+        for rel in (
+            r"Microsoft Office\root\Office16\POWERPNT.EXE",
+            r"Microsoft Office\Office16\POWERPNT.EXE",
+            r"Microsoft Office\Office15\POWERPNT.EXE",
+            r"Microsoft Office\Office14\POWERPNT.EXE",
+        ):
+            p = Path(base) / rel
+            if p.is_file():
+                return p
+    return None
+
+
+def _convert_with_powerpoint(
+    src_path: Path,
+    expected_pdf: Path,
+    progress: Callable[[str], None],
+    timeout_sec: int,
+) -> Path:
+    """Convert .ppt/.pptx to PDF via an existing Microsoft PowerPoint installation (Windows)."""
+    progress(f"Converting {src_path.name} to PDF via Microsoft PowerPoint...")
+    ps_script = (
+        "$ErrorActionPreference = 'Stop'; "
+        "$src = $env:SD_PPT_SRC; "
+        "$dst = $env:SD_PPT_OUT; "
+        "$ppt = $null; $pres = $null; "
+        "try { "
+        "$ppt = New-Object -ComObject PowerPoint.Application; "
+        "$pres = $ppt.Presentations.Open($src, -1, 0, 0); "
+        "$pres.SaveAs($dst, 32); "
+        "} finally { "
+        "if ($null -ne $pres) { try { $pres.Close() } catch {} [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($pres) } "
+        "if ($null -ne $ppt) { try { $ppt.Quit() } catch {} [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($ppt) } "
+        "[GC]::Collect(); [GC]::WaitForPendingFinalizers(); "
+        "}"
+    )
+    env = os.environ.copy()
+    env["SD_PPT_SRC"] = str(src_path)
+    env["SD_PPT_OUT"] = str(expected_pdf)
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        timeout=timeout_sec,
+        env=env,
+        **_subprocess_kwargs(),
+    )
+    if not expected_pdf.is_file() or expected_pdf.stat().st_size == 0:
+        err = (proc.stderr or proc.stdout or "").strip()
+        raise RuntimeError(
+            f"Microsoft PowerPoint could not convert {src_path.name} to PDF. {err[:400]}"
+        )
+    return expected_pdf
+
+
 def convert_presentation_to_pdf(
     src_path: Path,
     out_dir: Path | None = None,
@@ -149,26 +235,29 @@ def convert_presentation_to_pdf(
     progress: Callable[[str], None] = print,
     timeout_sec: int = 180,
 ) -> Path:
-    """Convert a .ppt or .pptx file to PDF headlessly using portable LibreOffice."""
+    """Convert a .ppt or .pptx file to PDF using LibreOffice (or Microsoft PowerPoint on Windows)."""
     src_path = Path(src_path).resolve()
     if not src_path.is_file():
         raise FileNotFoundError(f"Presentation not found: {src_path}")
 
-    office = find_libreoffice(libreoffice_path)
-    if office is None:
-        raise RuntimeError(
-            "LibreOffice Portable not found. Place it in tools\\LibreOfficePortable\\ or "
-            "pass --libreoffice <path-to-soffice.exe>."
-        )
-
-    target_dir = Path(out_dir or tempfile.mkdtemp(prefix="pptbuddy_lo_")).resolve()
+    target_dir = Path(out_dir or tempfile.mkdtemp(prefix="slidedictionary_lo_")).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
     expected_pdf = target_dir / f"{src_path.stem}.pdf"
     if expected_pdf.exists():
         expected_pdf.unlink()
 
+    office = find_libreoffice(libreoffice_path)
+    if office is None:
+        if find_powerpoint() is not None:
+            return _convert_with_powerpoint(src_path, expected_pdf, progress, timeout_sec)
+        raise RuntimeError(
+            "Neither LibreOffice nor Microsoft PowerPoint was found. "
+            "Install free LibreOffice (or place LibreOffice Portable in tools\\LibreOfficePortable\\), "
+            "or save the presentation as a PDF and import the PDF instead."
+        )
+
     # Dedicated temp user profile prevents lock collisions with any open LibreOffice instance
-    profile_dir = Path(tempfile.mkdtemp(prefix="pptbuddy_lo_profile_")).resolve()
+    profile_dir = Path(tempfile.mkdtemp(prefix="slidedictionary_lo_profile_")).resolve()
     profile_uri = profile_dir.as_uri()
 
     cmd = [
@@ -262,37 +351,20 @@ def ocr_image_bytes(
             pass
 
 
-def ocr_image_lines_tsv(
-    image_bytes: bytes,
-    tesseract_path: str | None = None,
-    lang: str = "eng",
-    min_conf: float = 45.0,
-    timeout_sec: int = 45,
-    omp_threads: int = 1,
+def _run_tsv_pass(
+    tess: Path,
+    png_bytes: bytes,
+    lang: str,
+    min_conf: float,
+    timeout_sec: int,
+    env: dict[str, str],
+    scale_factor: float = 1.0,
 ) -> list[dict]:
-    """Extract diagram text labels WITH pixel bounding boxes via Tesseract TSV output.
-
-    Uses --psm 11 (sparse text) so scattered labels inside flowcharts, arrows, and boxes
-    are detected accurately. Returns a list of dicts:
-        {"text": str, "bbox_px": (x0, y0, x1, y1), "conf": float}
-    """
     import re
 
-    tess = find_tesseract(tesseract_path)
-    if tess is None:
-        return []
-
-    env = os.environ.copy()
-    # Keep Tesseract cool and quiet on laptops
-    env["OMP_THREAD_LIMIT"] = str(max(1, int(omp_threads)))
-    tessdata_dir = tess.parent / "tessdata"
-    if tessdata_dir.is_dir():
-        env["TESSDATA_PREFIX"] = str(tessdata_dir)
-
     with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-        tmp.write(image_bytes)
+        tmp.write(png_bytes)
         tmp_path = Path(tmp.name)
-
     try:
         proc = subprocess.run(
             [str(tess), str(tmp_path), "stdout", "-l", lang, "--psm", "11", "tsv"],
@@ -307,13 +379,12 @@ def ocr_image_lines_tsv(
         )
         if proc.returncode != 0 or not proc.stdout:
             return []
-
         rows = proc.stdout.splitlines()
         if len(rows) < 2:
             return []
 
-        # Collect confident word tokens
         words: list[dict] = []
+        inv = 1.0 / max(0.25, scale_factor)
         for line in rows[1:]:
             parts = line.split("\t")
             if len(parts) < 12:
@@ -336,20 +407,17 @@ def ocr_image_lines_tsv(
             words.append(
                 {
                     "text": txt,
-                    "x0": left,
-                    "y0": top,
-                    "x1": left + width,
-                    "y1": top + height,
-                    "h": height,
+                    "x0": left * inv,
+                    "y0": top * inv,
+                    "x1": (left + width) * inv,
+                    "y1": (top + height) * inv,
+                    "h": height * inv,
                     "conf": conf,
-                    "line_key": (parts[2], parts[3], parts[4]),
                 }
             )
-
         if not words:
             return []
 
-        # Group words on the same horizontal row, splitting if there is a wide diagram gap
         words.sort(key=lambda w: (w["y0"], w["x0"]))
         groups: list[list[dict]] = []
         for w in words:
@@ -359,13 +427,10 @@ def ocr_image_lines_tsv(
                 last = grp[-1]
                 gy_mid = (last["y0"] + last["y1"]) / 2
                 avg_h = sum(x["h"] for x in grp) / len(grp)
-                same_row = abs(wy_mid - gy_mid) <= max(6.0, avg_h * 0.55)
-                if not same_row:
+                if abs(wy_mid - gy_mid) > max(6.0, avg_h * 0.55):
                     continue
                 gap = w["x0"] - last["x1"]
-                # Keep tightly spaced phrase words together, split separate flowchart nodes
-                max_gap = max(14.0, avg_h * 1.15)
-                if -4 <= gap <= max_gap and w["x0"] >= last["x0"]:
+                if -4 <= gap <= max(14.0, avg_h * 1.15) and w["x0"] >= last["x0"]:
                     grp.append(w)
                     placed = True
                     break
@@ -376,19 +441,18 @@ def ocr_image_lines_tsv(
         for grp in groups:
             grp.sort(key=lambda x: x["x0"])
             text = " ".join(x["text"] for x in grp).strip()
-            # Keep only real readable English labels (at least one 2+ letter word)
             if not re.search(r"[A-Za-z]{2,}", text):
                 continue
-            x0 = min(x["x0"] for x in grp)
-            y0 = min(x["y0"] for x in grp)
-            x1 = max(x["x1"] for x in grp)
-            y1 = max(x["y1"] for x in grp)
-            avg_conf = sum(x["conf"] for x in grp) / len(grp)
             labels.append(
                 {
                     "text": text,
-                    "bbox_px": (x0, y0, x1, y1),
-                    "conf": round(avg_conf, 1),
+                    "bbox_px": (
+                        min(x["x0"] for x in grp),
+                        min(x["y0"] for x in grp),
+                        max(x["x1"] for x in grp),
+                        max(x["y1"] for x in grp),
+                    ),
+                    "conf": round(sum(x["conf"] for x in grp) / len(grp), 1),
                 }
             )
         return labels
@@ -398,3 +462,125 @@ def ocr_image_lines_tsv(
         except Exception:
             pass
 
+
+def _box_iou_px(a: tuple[float, float, float, float], b: tuple[float, float, float, float]) -> float:
+    ix0, iy0 = max(a[0], b[0]), max(a[1], b[1])
+    ix1, iy1 = min(a[2], b[2]), min(a[3], b[3])
+    if ix1 <= ix0 or iy1 <= iy0:
+        return 0.0
+    inter = (ix1 - ix0) * (iy1 - iy0)
+    area_a = max(1.0, (a[2] - a[0]) * (a[3] - a[1]))
+    area_b = max(1.0, (b[2] - b[0]) * (b[3] - b[1]))
+    return inter / min(area_a, area_b)
+
+
+def ocr_image_lines_tsv(
+    image_bytes: bytes,
+    tesseract_path: str | None = None,
+    lang: str = "eng",
+    min_conf: float = 45.0,
+    timeout_sec: int = 45,
+    omp_threads: int = 1,
+) -> list[dict]:
+    """Extract diagram text labels WITH pixel bounding boxes via multi-pass Tesseract TSV.
+
+    Runs both normal contrast (dark text on light background) and inverted contrast
+    (white text inside dark blue/red ovals & boxes), merges results with overlap dedup,
+    and keeps tightly stacked 2-line box titles (e.g. 'Information' + 'Technology') together.
+    """
+    import io
+
+    tess = find_tesseract(tesseract_path)
+    if tess is None:
+        return []
+
+    env = os.environ.copy()
+    env["OMP_THREAD_LIMIT"] = str(max(1, int(omp_threads)))
+    tessdata_dir = tess.parent / "tessdata"
+    if tessdata_dir.is_dir():
+        env["TESSDATA_PREFIX"] = str(tessdata_dir)
+
+    candidates: list[dict] = []
+    # Pass 1: upscaled grayscale + gentle contrast for crisp dark text on light diagrams
+    pil_ok = False
+    try:
+        from PIL import Image, ImageEnhance, ImageOps
+
+        im = Image.open(io.BytesIO(image_bytes)).convert("L")
+        scale = 2.0 if im.width < 900 else 1.0
+        if scale > 1.0:
+            im = im.resize((int(im.width * scale), int(im.height * scale)), Image.Resampling.LANCZOS)
+        norm_im = ImageEnhance.Contrast(im).enhance(1.5)
+        buf1 = io.BytesIO()
+        norm_im.save(buf1, format="PNG")
+        candidates.extend(
+            _run_tsv_pass(tess, buf1.getvalue(), lang, min_conf, timeout_sec, env, scale_factor=scale)
+        )
+        # Pass 2: inverted high-contrast pass for white text inside colored ovals/dark boxes
+        inv_im = ImageOps.invert(im)
+        inv_im = ImageEnhance.Contrast(inv_im).enhance(2.2)
+        buf2 = io.BytesIO()
+        inv_im.save(buf2, format="PNG")
+        candidates.extend(
+            _run_tsv_pass(tess, buf2.getvalue(), lang, max(40.0, min_conf - 3.0), timeout_sec, env, scale_factor=scale)
+        )
+        pil_ok = True
+    except Exception:
+        pil_ok = False
+
+    if not pil_ok:
+        candidates.extend(_run_tsv_pass(tess, image_bytes, lang, min_conf, timeout_sec, env, scale_factor=1.0))
+
+    if not candidates:
+        return []
+
+    # Deduplicate overlapping boxes keeping cleaner/higher-confidence label
+    def _score(lbl: dict) -> float:
+        alpha = sum(1 for c in lbl["text"] if c.isalpha())
+        return lbl["conf"] + min(25.0, alpha * 1.1)
+
+    candidates.sort(key=_score, reverse=True)
+    merged: list[dict] = []
+    for c in candidates:
+        if any(_box_iou_px(c["bbox_px"], m["bbox_px"]) >= 0.45 for m in merged):
+            continue
+        merged.append(c)
+
+    # Merge tightly stacked short lines sharing the same horizontal center (e.g. 'Information' + 'Technology')
+    merged.sort(key=lambda l: (l["bbox_px"][1], l["bbox_px"][0]))
+    final_labels: list[dict] = []
+    for lbl in merged:
+        x0, y0, x1, y1 = lbl["bbox_px"]
+        h = max(4.0, y1 - y0)
+        cx = (x0 + x1) / 2.0
+        joined = False
+        for prev in final_labels:
+            px0, py0, px1, py1 = prev["bbox_px"]
+            ph = max(4.0, py1 - py0)
+            pcx = (px0 + px1) / 2.0
+            vgap = y0 - py1
+            if (
+                -4.0 <= vgap <= max(8.0, min(h, ph) * 0.72)
+                and abs(cx - pcx) <= max(18.0, max(x1 - x0, px1 - px0) * 0.35)
+                and 0.65 <= (h / ph) <= 1.5
+                and len(prev["text"].split()) <= 3
+                and len(lbl["text"].split()) <= 3
+            ):
+                prev["text"] = f"{prev['text']} {lbl['text']}".strip()
+                prev["bbox_px"] = (min(px0, x0), min(py0, y0), max(px1, x1), max(py1, y1))
+                prev["conf"] = round((prev["conf"] + lbl["conf"]) / 2.0, 1)
+                joined = True
+                break
+        if not joined:
+            final_labels.append(
+                {
+                    "text": lbl["text"],
+                    "bbox_px": (int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))),
+                    "conf": lbl["conf"],
+                }
+            )
+    # Normalize any joined boxes to ints
+    for lbl in final_labels:
+        bx0, by0, bx1, by1 = lbl["bbox_px"]
+        lbl["bbox_px"] = (int(round(bx0)), int(round(by0)), int(round(bx1)), int(round(by1)))
+    return final_labels

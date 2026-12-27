@@ -1,0 +1,10 @@
+{
+  "offline_only": false,
+  "disable_indic_fallback_for_bn": true,
+  "bn_model_release_zip_url": "https://github.com/shaikmimshoad/slidedictionary/releases/download/model-bn-v1/model_bn.zip",
+  "bn_model_mirrors": [],
+  "indic_model_mirrors": [
+    "manasdutta04/indictrans2-en-indic-dist-200M-ct2"
+  ],
+  "notes": "Bengali (bn) strictly uses opus-mt-en-to-bn (model_bn/) and will NOT fall back to IndicTrans2. Run backup_bn_model.bat ONCE to save a permanent copy of model_bn/ and generate model_bn.zip. Upload model_bn.zip to your own GitHub Release and paste its HTTPS download URL into bn_model_release_zip_url so your software works forever even if shhossain/opus-mt-en-to-bn is deleted."
+}

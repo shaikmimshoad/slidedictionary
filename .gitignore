@@ -31,3 +31,17 @@ _font_test*
 _qt_test*
 _t_bn_hind.pdf
 _t_ur_na.pdf
+
+# Self-hosted offline models & updater local state (upload model_bn.zip to GitHub Releases, NOT git!)
+model_bn/
+model/
+model_bn.zip
+models/
+.sd_update_backup/
+.sd_update_state.json
+.sd_update.log
+office_tools_config.json
+translation_engine/office_tools_config.json
+.env
+/build/
+/dist/

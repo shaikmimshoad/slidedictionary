@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, BookOpen, Languages, Loader2, MoreVertical, Plus, RotateCcw, Settings } from 'lucide-react';
 import type { Course, Lesson, UserProfile } from '../types';
+import { formatTranslationStatus } from '../utils/translationStatus';
 
 interface WorkspaceViewProps {
   profile: UserProfile;
@@ -110,7 +111,7 @@ export function WorkspaceView({
           <header className="flex items-center justify-between gap-3.5 flex-wrap pb-[18px] border-b-2 border-[var(--line)]">
             <div className="flex items-center gap-3">
               <img
-                src="./assets/aistudio/logo256_f2317dc6.png"
+                src="./assets/logo256.png"
                 alt="Slide Dictionary"
                 className="w-[42px] h-[42px] rounded-[12px] shrink-0 shadow-[0_3px_0_#263842]"
               />
@@ -364,7 +365,7 @@ export function WorkspaceView({
                 <button
                   type="button"
                   onClick={() => onOpenImportFile(activeCourse.id)}
-                  title="Choose one or many PDF files at once"
+                  title="Choose one or many PDF, PPT, or PPTX files at once"
                   className="sd-btn-alt inline-flex items-center gap-2 px-[18px] py-[11px] text-[14.5px]"
                 >
                   <Plus size={17} strokeWidth={2.8} />
@@ -499,17 +500,47 @@ export function WorkspaceView({
                       <div className="bg-[var(--panel2)] border-t-2 border-[var(--line)] rounded-b-[20px] px-[18px] pt-3 pb-[14px]">
                         <div className="h-3 bg-[#2b3e48] rounded-full mb-[7px] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-[var(--accent)] shadow-[inset_0_3px_0_rgba(255,255,255,0.28)] transition-[width] duration-300"
-                            style={{ width: `${Math.max(0, Math.min(100, translating ? translating.pct : pct))}%` }}
+                            className={`h-full rounded-full bg-[var(--accent)] shadow-[inset_0_3px_0_rgba(255,255,255,0.28)] transition-[width] duration-300 ${
+                              translating ? 'sd-progress-stripes' : ''
+                            }`}
+                            style={{
+                              width: `${
+                                translating
+                                  ? Math.max(8, Math.min(100, translating.pct))
+                                  : Math.max(0, Math.min(100, pct))
+                              }%`,
+                            }}
                           />
                         </div>
-                        <small className="text-[12px] font-bold text-[var(--muted)] block break-words">
-                          {translating
-                            ? translating.text || 'Translating with offline model...'
-                            : hasTranslated
+                        {translating ? (() => {
+                          const status = formatTranslationStatus(translating.text, translating.pct);
+                          const displayPct = Math.round(Math.max(0, Math.min(100, translating.pct)));
+                          return (
+                            <div className="flex items-center justify-between gap-2 text-[12px] font-bold">
+                              <span className="inline-flex items-center gap-1.5 text-[var(--accent2)] min-w-0 truncate">
+                                <Loader2 size={13} strokeWidth={2.8} className="animate-spin shrink-0" />
+                                <span className="inline-flex items-center">
+                                  {status.label}
+                                  <span className="sd-dots" aria-hidden="true">
+                                    <span /><span /><span />
+                                  </span>
+                                </span>
+                                <span className="text-[var(--muted)] truncate">
+                                  · {status.pageInfo ? `${status.pageInfo} · ` : ''}{status.detail}
+                                </span>
+                              </span>
+                              <span className="shrink-0 text-[var(--accent2)] tabular-nums">
+                                {displayPct > 0 ? `${displayPct}%` : ''}
+                              </span>
+                            </div>
+                          );
+                        })() : (
+                          <small className="text-[12px] font-bold text-[var(--muted)] block break-words">
+                            {hasTranslated
                               ? `${lesson.translatedPages} pages translated · ${remaining} pages remaining · ${pct}%`
                               : 'Not translated yet'}
-                        </small>
+                          </small>
+                        )}
                       </div>
                     </div>
                   );

@@ -3,15 +3,16 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { CourseModal, ImportPdfModal, SettingsModal, type ImportMode } from './components/CourseModals';
 import { OnboardingFlow } from './components/OnboardingFlow';
 import { SplitPdfReader } from './components/SplitPdfReader';
 import { WorkspaceView } from './components/WorkspaceView';
-import { prewarmTranslationEngine, syncLanguagePair, translateLessonOffline, type TranslationProgress } from './services/desktopBridge';
+import { convertPresentationToPdf, prewarmTranslationEngine, syncLanguagePair, translateLessonOffline, type TranslationProgress } from './services/desktopBridge';
 import type { Course, Lesson, UserProfile } from './types';
 import { clearAllPdfBlobs, deletePdfBlob, loadPdfBlob, pdfStorageKey, savePdfBlob } from './utils/pdfDb';
+import { detectPdfLanguage } from './utils/pdfTools';
 import {
   clearAllData,
   createStarterLessons,
@@ -44,6 +45,9 @@ export default function App() {
     courseId: string;
     mode: ImportMode;
   } | null>(null);
+  const directImportInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingImportRef = useRef<{ courseId: string; multiple: boolean } | null>(null);
+  const [importingFiles, setImportingFiles] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
@@ -155,6 +159,80 @@ export default function App() {
     // Stay on the course page so the new lesson card(s), Translate button and
     // progress bar are visible exactly like the previous UI.
     setActiveLessonId(null);
+  };
+
+  const handleOpenDirectImport = (courseId: string, multiple: boolean) => {
+    if (importingFiles) return;
+    pendingImportRef.current = { courseId, multiple };
+    const input = directImportInputRef.current;
+    if (!input) return;
+    input.multiple = multiple;
+    input.value = '';
+    input.click();
+  };
+
+  const handleDirectFilesSelected = async (fileList: FileList | null) => {
+    const target = pendingImportRef.current;
+    pendingImportRef.current = null;
+    if (!target || !fileList || fileList.length === 0) return;
+    const picked = Array.from(fileList).filter((f) =>
+      f.type === 'application/pdf' ||
+      f.type === 'application/vnd.ms-powerpoint' ||
+      f.type === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
+      /\.(pdf|pptx?)$/i.test(f.name)
+    );
+    const files = target.multiple ? picked : picked.slice(0, 1);
+    if (!files.length) return;
+    setImportingFiles(true);
+    try {
+      const created: Lesson[] = [];
+      const srcDefault = profile?.sourceLang ?? 'en';
+      const tgtDefault = profile?.targetLang ?? 'bn';
+      for (const file of files) {
+        const rawBuffer = await file.arrayBuffer();
+        const isPresentation = /\.pptx?$/i.test(file.name);
+        let buffer = rawBuffer;
+        let storedFileName = file.name;
+        if (isPresentation) {
+          const conv = await convertPresentationToPdf({
+            fileName: file.name,
+            fileBuffer: rawBuffer,
+          });
+          if (!conv.ok || !conv.pdfBuffer) {
+            throw new Error(conv.message || `Could not convert ${file.name} to PDF.`);
+          }
+          buffer = conv.pdfBuffer;
+          storedFileName = conv.fileName || file.name.replace(/\.pptx?$/i, '.pdf');
+        }
+        const info = await detectPdfLanguage(buffer);
+        const id = `lesson-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        await savePdfBlob(pdfStorageKey(id, 'original'), buffer);
+        created.push({
+          id,
+          courseId: target.courseId,
+          title: file.name.replace(/\.(pdf|pptx?)$/i, ''),
+          sourceFileName: storedFileName,
+          sourceLang: srcDefault === 'auto' ? info.language : srcDefault,
+          targetLang: tgtDefault,
+          pageCount: Math.max(1, info.pageCount),
+          translatedPages: 0,
+          kind: 'pdf',
+          hasOriginalBlob: true,
+          hasTranslatedBlob: false,
+          addedAt: Date.now(),
+          lastReadPage: 0,
+        });
+      }
+      if (created.length) {
+        setLessons((prev) => [...created, ...prev]);
+        setActiveCourseId(target.courseId);
+        setActiveLessonId(null);
+      }
+    } catch (err) {
+      window.alert(`Could not import file: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setImportingFiles(false);
+    }
   };
 
   const handleTranslateLesson = async (lesson: Lesson) => {
@@ -280,13 +358,22 @@ export default function App() {
         onOpenAddCourse={() => setCourseModalState({ open: true, editing: null })}
         onOpenEditCourse={(course) => setCourseModalState({ open: true, editing: course })}
         onDeleteCourse={handleDeleteCourse}
-        onOpenImportFile={(courseId) => setImportModalState({ courseId, mode: 'files' })}
-        onOpenImportLesson={(courseId) => setImportModalState({ courseId, mode: 'lesson' })}
+        onOpenImportFile={(courseId) => handleOpenDirectImport(courseId, true)}
+        onOpenImportLesson={(courseId) => handleOpenDirectImport(courseId, false)}
         onDeleteLesson={handleDeleteLesson}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenReset={() => setResetConfirmOpen(true)}
         translatingLessons={translatingLessons}
         onTranslateLesson={(lesson) => void handleTranslateLesson(lesson)}
+      />
+      <input
+        ref={directImportInputRef}
+        type="file"
+        accept="application/pdf,.pdf,.ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        className="hidden"
+        onChange={(e) => {
+          void handleDirectFilesSelected(e.target.files);
+        }}
       />
 
       {courseModalState.open && (

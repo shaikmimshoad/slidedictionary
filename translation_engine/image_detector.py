@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Copyright (c) 2026 PPTBuddy Contributors
+# Copyright (c) 2026 Slide Dictionary Contributors
 # See LICENSE and THIRD_PARTY_NOTICES.md for full attribution and license terms.
-"""Smart PDF image and under-image caption detector for PPTBuddy (offline, no Tesseract needed).
+"""Smart PDF image and under-image caption detector for Slide Dictionary (offline, no Tesseract needed).
 
 Faithful Python/PyMuPDF port of the PageLens detection engine:
 - Filters out PowerPoint/Keynote/Google Slides full-page background images behind text
@@ -411,6 +411,7 @@ def extract_caption_under_image(
     other_images: list[DetectedImage],
     segments: list[TextSegment],
     page_rect: fz.Rect,
+    repeated_footer_keys: set[str] | None = None,
 ) -> tuple[str | None, list[str], RectNorm | None, tuple[float, float, float, float] | None]:
     """Extract text positioned strictly underneath a content image (never side text or footers)."""
     if not segments:
@@ -454,8 +455,15 @@ def extract_caption_under_image(
         seg_width = max(0.001, seg.rect.width)
         seg_center_x = (seg_left + seg_right) / 2.0
 
-        # Ignore lone page numbers at bottom edge
+        # Ignore lone page numbers and repeated deck footers at bottom edge
         if seg.rect.y >= 0.86 and LONE_PAGE_NUM_RE.match(seg.text.strip()):
+            continue
+        seg_norm_key = re.sub(r"\s+", " ", seg.text.strip()).lower()
+        is_cap_hint = bool(CAPTION_PREFIX_RE.match(seg.text))
+        if repeated_footer_keys and seg.rect.y >= 0.84 and not is_cap_hint and seg_norm_key in repeated_footer_keys:
+            continue
+        # Bottom slide footer band: never grab author/course-code footers unless explicitly labeled Figure/Table/চিত্র
+        if seg.rect.y >= 0.865 and not is_cap_hint and (seg.rect.y - img_bottom) > 0.04:
             continue
 
         overlap = min(img_right + pad_x, seg_right) - max(img_left - pad_x, seg_left)
@@ -665,6 +673,7 @@ def analyze_pdf_pages(
                 or (norm.height <= 0.20 and h_span >= 0.30 and overlap_ratio >= 0.06)
                 or (overlap_chars >= 0.4 and is_soft_shadow)
                 or (overlap_chars >= 0.5 and h_span >= 0.65)
+                or (coverage < 0.12 and stats.color_std_dev < 10)
             )
 
             if xref > 0:
@@ -702,6 +711,16 @@ def analyze_pdf_pages(
 
         raw_pages.append((page_num, pr, text_char_count, text_segments, raw_imgs))
 
+    # Identify repeated slide footers (e.g., course codes / author names at bottom of 2+ pages)
+    footer_page_hits: dict[str, set[int]] = {}
+    for page_num, _pr, _tc, text_segments, _ri in raw_pages:
+        for seg in text_segments:
+            if seg.rect.y >= 0.84:
+                key = re.sub(r"\s+", " ", seg.text.strip()).lower()
+                if len(key) >= 3:
+                    footer_page_hits.setdefault(key, set()).add(page_num)
+    repeated_footer_keys = {k for k, pages in footer_page_hits.items() if len(pages) >= 2}
+
     results: list[PageDetection] = []
     for page_num, pr, text_char_count, text_segments, raw_imgs in raw_pages:
         content: list[DetectedImage] = []
@@ -720,7 +739,7 @@ def analyze_pdf_pages(
         # Extract text strictly underneath each remaining real content image
         for img in content:
             cap_text, cap_lines, cap_norm, cap_pt = extract_caption_under_image(
-                img, content, text_segments, pr
+                img, content, text_segments, pr, repeated_footer_keys=repeated_footer_keys
             )
             img.caption_text = cap_text
             img.caption_lines = cap_lines

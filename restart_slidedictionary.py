@@ -37,8 +37,6 @@ DOWNLOADS = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Downloads"
 APP_ROOTS = [
     HERE,
     HERE / "translation_engine",
-    Path(r"C:\Users\shoad\OneDrive\Documents\Default Project\Slide DictionaryFresh"),
-    Path(r"E:\Slide Dictionary"),
 ]
 
 # Names that must never be deleted (translation models / real assets).
@@ -107,7 +105,7 @@ def kill_running_slidedictionary() -> None:
     """Best-effort stop of running SlideDictionary processes (Windows-focused)."""
     if os.name != "nt":
         # Non-Windows: try pkill pattern (best effort).
-        for pat in ("slidedictionary", "slidediction", "app.py"):
+        for pat in ("slidedictionary", "app.py"):
             subprocess.run(["pkill", "-f", pat], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return
 
@@ -120,7 +118,7 @@ def kill_running_slidedictionary() -> None:
         )
 
     # Kill python processes whose command line references this app.
-    # Uses PowerShell CIM so we only target slidediction/app.py, not every python.
+    # Uses PowerShell CIM so we only target slidedictionary/app.py, not every python.
     # Exclude this script's own PID so we don't kill ourselves.
     my_pid = os.getpid()
     ps = rf"""
@@ -129,7 +127,7 @@ Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='pythonw.exe'" 
   $cmd = [string]$_.CommandLine
   if (-not $cmd) {{ return }}
   if ($cmd -match 'restart_slidedictionary') {{ return }}
-  $hit = ($cmd -match 'slidedictionary') -or ($cmd -match 'slidediction') -or ($cmd -match '\\app\.py') -or ($cmd -match 'Slide DictionaryFresh')
+  $hit = ($cmd -match 'slidedictionary') -or ($cmd -match '\\app\.py')
   if ($hit -and ($exclude -notcontains $_.ProcessId)) {{
     try {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }} catch {{}}
   }}
